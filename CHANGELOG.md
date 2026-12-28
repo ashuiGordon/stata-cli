@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+- Add `stream` for ordered JSON Lines requests in one client and Stata session.
+- Reduce daemon client imports and buffer fragmented socket messages without repeatedly copying the entire response.
+- Honor positive `data --rows` limits below 100 and limit filtered transfers to pandas. Invalid limits now exit with code 2 and data errors with code 1.
+- Avoid repeating commands after a lost daemon reply. Keep individual truncated output files distinct during rapid calls.
+- Enumerate stored results via extended macros when SFI lacks `listReturn`.
+
 ## [0.5.2] - 2026-06-01
 
 ### Added

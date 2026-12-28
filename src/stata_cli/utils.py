@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import json
 import os
-import platform
+import sys
 
 
-PLATFORM = platform.system()
-IS_WINDOWS = PLATFORM == "Windows"
-IS_MACOS = PLATFORM == "Darwin"
-IS_LINUX = PLATFORM == "Linux"
+IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
+IS_LINUX = sys.platform.startswith("linux")
 
 _CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".stata-cli")
 _CONFIG_FILE = os.path.join(_CONFIG_DIR, "config.json")

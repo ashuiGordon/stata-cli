@@ -6,8 +6,6 @@ cleanup of the log-file wrapper lines injected by the engine.
 
 import os
 import re
-import time
-import tempfile
 
 
 _BANNER_END_RE = re.compile(r"^-{40,}$")
@@ -216,20 +214,22 @@ def check_token_limit(output: str, max_tokens: int) -> tuple[str, bool]:
     if estimated_tokens <= max_tokens:
         return output, False
 
+    import tempfile
     logs_dir = os.path.join(tempfile.gettempdir(), "stata_cli_logs")
-    os.makedirs(logs_dir, exist_ok=True)
-    timestamp = time.strftime("%Y%m%d_%H%M%S")
-    log_path = os.path.join(logs_dir, f"stata_output_{timestamp}.log")
-
     try:
-        with open(log_path, "w", encoding="utf-8") as fh:
+        os.makedirs(logs_dir, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="w", dir=logs_dir, prefix="stata_output_", suffix=".log",
+            delete=False, encoding="utf-8",
+        ) as fh:
+            log_path = fh.name
             fh.write(output)
     except OSError:
         max_chars = max_tokens * 4
         return output[:max_chars] + f"\n\n... [Output truncated at {max_tokens} tokens]", True
 
-    preview = output[:1000]
-    if len(output) > 1000:
+    preview = output[:min(1000, max_tokens * 4)]
+    if len(output) > len(preview):
         preview += "\n... [truncated]"
     msg = (
         f"Output exceeded token limit ({int(estimated_tokens)} tokens > {max_tokens} max).\n"
@@ -237,3 +237,12 @@ def check_token_limit(output: str, max_tokens: int) -> tuple[str, bool]:
         f"--- Preview ---\n{preview}"
     )
     return msg, True
+
+
+def format_output(output, compact, max_tokens, filter_echo):
+    output = clean_log_wrapper(output)
+    if compact:
+        output = apply_compact_filter(output, filter_command_echo=filter_echo)
+    if max_tokens > 0:
+        output, _ = check_token_limit(output, max_tokens)
+    return output

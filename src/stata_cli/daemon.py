@@ -6,19 +6,16 @@ Client: thin JSON-over-socket connector used by CLI commands.
 
 import json
 import os
-import platform
 import selectors
 import signal
 import socket
 import struct
-import subprocess
 import sys
 import time
-from pathlib import Path
 from typing import Any, Dict, Optional
 
 _STATE_DIR = os.path.join(os.path.expanduser("~"), ".stata-cli")
-_IS_WINDOWS = platform.system() == "Windows"
+_IS_WINDOWS = sys.platform == "win32"
 _DEFAULT_PORT = 4718
 _IDLE_TIMEOUT = 3600  # 1 hour
 
@@ -46,18 +43,35 @@ def _recv_msg(sock: socket.socket) -> Optional[Dict]:
             return None
         header += chunk
     length = struct.unpack(">I", header)[0]
-    buf = b""
+    buf = bytearray()
     while len(buf) < length:
         chunk = sock.recv(min(length - len(buf), 65536))
         if not chunk:
             return None
-        buf += chunk
-    return json.loads(buf.decode("utf-8"))
+        buf.extend(chunk)
+    return json.loads(buf)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # SERVER
 # ═══════════════════════════════════════════════════════════════════════════
+
+def execute_request(engine, cmd_type: str, payload: Dict) -> Dict:
+    """Shared dispatch for stream requests and the daemon protocol."""
+    if cmd_type == "execute":
+        return vars(engine.run(payload.get("code", ""), timeout=payload.get("timeout", 600.0)))
+    if cmd_type == "execute_file":
+        return vars(engine.run_file(payload.get("path", ""), timeout=payload.get("timeout", 600.0)))
+    if cmd_type == "get_data":
+        return engine.get_data(if_condition=payload.get("if_condition"), max_rows=payload.get("max_rows", 10000))
+    if cmd_type == "get_return":
+        return engine.get_return(rtype=payload.get("rtype", "r"))
+    if cmd_type == "get_vars":
+        return engine.get_vars()
+    if cmd_type == "get_matrix":
+        return engine.get_matrix(payload.get("name", ""))
+    raise ValueError(f"Unknown request: {cmd_type}")
+
 
 class DaemonServer:
     """Single-threaded daemon that wraps a StataEngine."""
@@ -157,26 +171,8 @@ class DaemonServer:
         cmd_type = msg.get("type", "")
         payload = msg.get("payload", {})
 
-        if cmd_type == "execute":
-            result = self._engine.run(
-                payload.get("code", ""),
-                timeout=payload.get("timeout", 600.0),
-            )
-            _send_msg(conn, self._result_to_dict(result))
-
-        elif cmd_type == "execute_file":
-            result = self._engine.run_file(
-                payload.get("path", ""),
-                timeout=payload.get("timeout", 600.0),
-            )
-            _send_msg(conn, self._result_to_dict(result))
-
-        elif cmd_type == "get_data":
-            data = self._engine.get_data(
-                if_condition=payload.get("if_condition"),
-                max_rows=payload.get("max_rows", 10000),
-            )
-            _send_msg(conn, data)
+        if cmd_type in ("execute", "execute_file", "get_data", "get_return", "get_vars", "get_matrix"):
+            _send_msg(conn, execute_request(self._engine, cmd_type, payload))
 
         elif cmd_type == "help":
             result = self._engine.help(payload.get("topic", ""))
@@ -185,18 +181,6 @@ class DaemonServer:
         elif cmd_type == "stop":
             ok = self._engine.stop()
             _send_msg(conn, {"status": "ok" if ok else "no_op"})
-
-        elif cmd_type == "get_return":
-            data = self._engine.get_return(rtype=payload.get("rtype", "r"))
-            _send_msg(conn, data)
-
-        elif cmd_type == "get_vars":
-            data = self._engine.get_vars()
-            _send_msg(conn, data)
-
-        elif cmd_type == "get_matrix":
-            data = self._engine.get_matrix(payload.get("name", ""))
-            _send_msg(conn, data)
 
         elif cmd_type == "get_labels":
             data = self._engine.get_labels(
@@ -292,10 +276,11 @@ class DaemonClient:
         except (OSError, KeyError, json.JSONDecodeError):
             return False
 
-    def connect(self) -> bool:
+    def connect(self, expected: Optional[Dict] = None) -> bool:
+        """Optionally require the same daemon instance throughout a stream."""
         try:
-            info = self._read_pid()
-            if not info:
+            info = self.read_pid()
+            if not info or (expected is not None and info != expected):
                 return False
             if _IS_WINDOWS:
                 parts = info["address"].split(":")
@@ -306,8 +291,8 @@ class DaemonClient:
                 self._sock.connect(info["address"])
             self._sock.settimeout(600.0)
             return True
-        except (OSError, KeyError):
-            self._sock = None
+        except (OSError, KeyError, ValueError, IndexError):
+            self.close()
             return False
 
     def send(self, cmd_type: str, payload: Optional[Dict] = None) -> Dict[str, Any]:
@@ -315,7 +300,9 @@ class DaemonClient:
             raise RuntimeError("Not connected")
         _send_msg(self._sock, {"type": cmd_type, "payload": payload or {}})
         resp = _recv_msg(self._sock)
-        return resp or {"status": "error", "error": "No response from daemon"}
+        if not isinstance(resp, dict) or not resp:
+            raise ConnectionError("No valid response from daemon")
+        return resp
 
     def close(self) -> None:
         if self._sock:
@@ -325,7 +312,7 @@ class DaemonClient:
                 pass
             self._sock = None
 
-    def _read_pid(self) -> Optional[Dict]:
+    def read_pid(self) -> Optional[Dict]:
         pid_path = _pid_file(self.session)
         if not os.path.isfile(pid_path):
             return None
@@ -357,6 +344,7 @@ def start_daemon(stata_path: str, edition: str = "mp",
     if graphs_dir:
         args += ["--graphs-dir", graphs_dir]
 
+    import subprocess
     with open(log_file, "a") as log:
         if _IS_WINDOWS:
             subprocess.Popen(

@@ -136,6 +136,21 @@ stata-cli stop
 stata-cli detect
 ```
 
+## Stream requests
+
+Use `stream` for a multi-step workflow with one JSON reply per step. Keep stdin open for interactive requests. This example uses a private session and leaves other sessions untouched.
+
+```bash
+stata-cli --no-daemon stream <<'JSONL'
+{"id":1,"cmd":"run","code":"sysuse auto, clear"}
+{"id":2,"cmd":"run","code":"regress price mpg weight"}
+{"id":3,"cmd":"return","type":"e"}
+{"id":4,"cmd":"matrix","name":"e(b)"}
+JSONL
+```
+
+Check `success` and match replies by `id`. The first error stops execution by default. Omit `--no-daemon` to reuse a running daemon. Never blindly retry commands after a disconnect.
+
 ## Daemon Mode
 
 ```bash

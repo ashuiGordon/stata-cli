@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-28
 
 - Add `stream` for ordered JSON Lines requests in one client and Stata session.
 - Disable live PyStata display in the CLI process when supported. Preserve Stata error codes and UTF-8 error output in buffered mode.

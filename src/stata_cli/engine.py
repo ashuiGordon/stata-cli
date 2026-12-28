@@ -72,6 +72,10 @@ class StataEngine:
         try:
             from pystata import config  # type: ignore[import-untyped]
             config.init(self.edition)
+            # We return a complete log per request. Suppress PyStata's live
+            # display thread without changing the user's Stata preferences.
+            if hasattr(config, "set_streaming_output"):
+                config.set_streaming_output("off", perm=False)
         finally:
             sys.stdout = old_stdout
 
@@ -156,7 +160,10 @@ class StataEngine:
 
         except Exception as exc:
             elapsed = time.time() - start
-            error_str = str(exc)
+            # With live display off, PyStata may put the output bytes in
+            # SystemError. str(exc) would escape newlines and hide r(...).
+            detail = exc.args[0] if isinstance(exc, SystemError) and exc.args else None
+            error_str = detail.decode("utf-8", errors="replace") if isinstance(detail, bytes) else str(exc)
             if "--Break--" in error_str:
                 return Result(False, "", "Execution cancelled", elapsed, return_code=1)
             rc = _extract_return_code(error_str)

@@ -1,16 +1,16 @@
 """Stata execution engine wrapping PyStata."""
 
 import io
-import json
 import os
 import sys
 import re
 import time
 import tempfile
 import platform
-from dataclasses import dataclass, field, asdict
 from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
+from .result import Result
 from .utils import join_line_continuations
 from .graph_artifacts import (
     build_graph_record,
@@ -20,20 +20,6 @@ from .graph_artifacts import (
     get_graphs_root,
     write_batch_manifest,
 )
-
-
-@dataclass
-class Result:
-    """Outcome of a Stata command execution."""
-    success: bool
-    output: str
-    error: str
-    execution_time: float
-    return_code: int = 0
-    extra: dict = field(default_factory=dict)
-
-    def to_json(self) -> str:
-        return json.dumps(asdict(self), ensure_ascii=False, indent=2)
 
 
 # ── Graph command regex for auto-naming ──────────────────────────────────
@@ -86,6 +72,10 @@ class StataEngine:
         try:
             from pystata import config  # type: ignore[import-untyped]
             config.init(self.edition)
+            # We return a complete log per request. Suppress PyStata's live
+            # display thread without changing the user's Stata preferences.
+            if hasattr(config, "set_streaming_output"):
+                config.set_streaming_output("off", perm=False)
         finally:
             sys.stdout = old_stdout
 
@@ -170,7 +160,10 @@ class StataEngine:
 
         except Exception as exc:
             elapsed = time.time() - start
-            error_str = str(exc)
+            # With live display off, PyStata may put the output bytes in
+            # SystemError. str(exc) would escape newlines and hide r(...).
+            detail = exc.args[0] if isinstance(exc, SystemError) and exc.args else None
+            error_str = detail.decode("utf-8", errors="replace") if isinstance(detail, bytes) else str(exc)
             if "--Break--" in error_str:
                 return Result(False, "", "Execution cancelled", elapsed, return_code=1)
             rc = _extract_return_code(error_str)
@@ -203,6 +196,8 @@ class StataEngine:
         except ImportError as exc:
             return {"status": "error", "error": f"Missing dependency: {exc}"}
 
+        if max_rows < 1:
+            return {"status": "error", "error": "max_rows must be positive"}
         total_obs = sfi.Data.getObsTotal()
         if total_obs == 0:
             return {
@@ -210,27 +205,24 @@ class StataEngine:
                 "rows": 0, "total_rows": 0, "displayed_rows": 0, "max_rows": max_rows,
             }
 
-        max_rows = max(100, max_rows)
-        frame_name = f"_stata_cli_flt_{os.getpid()}"
+        if if_condition:
+            # Avoid overwriting user frames or colliding with an existing _orig_obs.
+            suffix = uuid4().hex[:16]
+            frame_name = f"_stata_cli_{suffix}"
+            index_name = f"_obs_{suffix}"
 
         try:
             if if_condition:
-                self._stata.run(f"capture frame drop {frame_name}", inline=False, echo=False)
                 self._stata.run(f"frame copy `c(frame)' {frame_name}", inline=False, echo=False)
-                self._stata.run(f"frame {frame_name}: quietly gen long _orig_obs = _n - 1", inline=False, echo=False)
+                self._stata.run(f"frame {frame_name}: quietly gen long {index_name} = _n - 1", inline=False, echo=False)
                 self._stata.run(f"frame {frame_name}: quietly keep if {if_condition}", inline=False, echo=False)
 
-                df = self._stata.pdataframe_from_frame(frame_name)
-                filtered_obs = len(df) if df is not None else 0
-                if filtered_obs > max_rows:
-                    df = df.head(max_rows)
-
-                orig_index = df["_orig_obs"].tolist() if df is not None and not df.empty else []
-                if df is not None and "_orig_obs" in df.columns:
-                    df = df.drop(columns=["_orig_obs"])
-
-                total_matching = filtered_obs
-                displayed = min(filtered_obs, max_rows)
+                total_matching = sfi.Frame.connect(frame_name).getObsTotal()
+                displayed = min(total_matching, max_rows)
+                df = self._stata.pdataframe_from_frame(
+                    frame_name, obs=range(displayed)
+                ) if displayed else None
+                orig_index = df.pop(index_name).tolist() if df is not None else []
             else:
                 total_matching = total_obs
                 displayed = min(total_obs, max_rows)
@@ -455,34 +447,35 @@ class StataEngine:
         except ImportError:
             return
 
-        for rtype, store in [("r", "_last_r"), ("e", "_last_e"), ("s", "_last_s")]:
-            result: Dict[str, Any] = {}
-            cat = f"{rtype}()"
+        # Some SFI versions lack listReturn. Enumerate names through
+        # Stata's extended macro functions without copying e(V) into Python.
+        list_return = getattr(sfi.SFIToolkit, "listReturn", None)
+        categories = {"scalar": "scalars", "macro": "macros", "matrix": "matrices"}
+
+        def names(rtype, kind):
             try:
-                scalar_names = sfi.SFIToolkit.listReturn(cat, "scalar")
-                if scalar_names and scalar_names.strip():
-                    for name in scalar_names.strip().split():
-                        try:
-                            result[name] = sfi.Scalar.getValue(f"{rtype}({name})")
-                        except Exception:
-                            pass
-
-                macro_names = sfi.SFIToolkit.listReturn(cat, "macro")
-                if macro_names and macro_names.strip():
-                    for name in macro_names.strip().split():
-                        try:
-                            result[name] = sfi.Macro.getGlobal(f"{rtype}({name})")
-                        except Exception:
-                            pass
-
-                if rtype != "s":
-                    matrix_names = sfi.SFIToolkit.listReturn(cat, "matrix")
-                    if matrix_names and matrix_names.strip():
-                        for name in matrix_names.strip().split():
-                            result[f"matrix:{name}"] = f"[matrix, use 'stata-cli matrix {rtype}({name})']"
+                if list_return is not None:
+                    return list_return(f"{rtype}()", kind).split()
+                return sfi.SFIToolkit.macroExpand(f"`: {rtype}({categories[kind]})'").split()
             except Exception:
-                pass
-            setattr(self, store, result)
+                return []
+
+        for rtype in ("r", "e", "s"):
+            result: Dict[str, Any] = {}
+            if rtype != "s":
+                for name in names(rtype, "scalar"):
+                    try:
+                        result[name] = sfi.Scalar.getValue(f"{rtype}({name})")
+                    except Exception:
+                        pass
+                for name in names(rtype, "matrix"):
+                    result[f"matrix:{name}"] = f"[matrix, use 'stata-cli matrix {rtype}({name})']"
+            for name in names(rtype, "macro"):
+                try:
+                    result[name] = sfi.Macro.getGlobal(f"{rtype}({name})")
+                except Exception:
+                    pass
+            setattr(self, f"_last_{rtype}", result)
 
     # ── graph detection (continued) ─────────────────────────────────────
 

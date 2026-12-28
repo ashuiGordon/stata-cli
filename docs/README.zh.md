@@ -12,12 +12,12 @@
 
 一个基于 PyStata、面向 AI 编程 Agent 的 [Stata](https://www.stata.com/) 命令行工具。让 Codex、Claude Code、Cursor 等 Agent 能够运行 `.do` 文件、检查数据集、以 JSON 获取计量分析结果并导出图表；常驻守护进程可加速连续实证分析。
 
-[安装](#安装与快速开始) · [AI Agent](#ai-agent-快速开始) · [命令](#命令) · [守护进程](#守护进程模式) · [进阶](#进阶用法) · [贡献](#贡献)
+[安装](#安装与快速开始) · [AI Agent](#ai-agent-快速开始) · [命令](#命令) · [流式执行](#流式执行) · [守护进程](#守护进程模式) · [进阶](#进阶用法) · [贡献](#贡献)
 
 ## 为什么选择 stata-cli？
 
 - **Agent 原生设计** — 结构化 JSON 输出、退出码、内置 [SKILL.md](../SKILL.md) 定义 — AI Agent 无需额外配置即可操作 Stata
-- **亚秒级执行** — 守护进程模式在后台保持 PyStata 常驻，启动时间从 ~2-3 秒降至 ~85 毫秒（35 倍加速）
+- **加速连续调用** — 守护进程让 Stata 常驻，`stream` 还能让多条请求共用一个 Python 客户端。
 - **功能全覆盖** — 运行代码、执行 `.do` 文件、查看数据、浏览帮助、导出图表、中断执行 — 一个工具搞定一切
 - **AI 友好优化** — 精简输出模式、Token 限制管理、结构化 JSON 响应、图表自动命名 — 专为 Agent 工具调用设计
 - **开源无门槛** — MIT 协议，开箱即用，`pip install` 即可
@@ -168,7 +168,7 @@ stata-cli data
 stata-cli data --if "price>5000" --rows 50
 ```
 
-以 JSON 格式返回当前数据集，包含列名、数据、类型和行数统计。
+请安装 `data` 可选依赖。结果为 JSON，`--rows` 可指定任意正整数。筛选时，在 Stata 临时 frame 内统计全部匹配行，只将预览所需的行传给 pandas。`total_rows` 是匹配总数，`index` 是从 0 开始的原始行号。
 
 ### `help` — 浏览 Stata 帮助
 
@@ -261,9 +261,41 @@ stata-cli skill reghdfe        # reghdfe 包用法
 
 内置参考知识库，涵盖数据管理、计量经济学、因果推断、图表、Mata 编程及 20+ 社区包。支持别名（如 `did` 对应 `difference-in-differences`，`panel` 对应 `panel-data`）。
 
+## 流式执行
+
+整段脚本只需要一份输出时，用 `run -`。如果 Agent 需要逐步读取回归结果、决定下一条命令，可以让 `stream` 一直运行，省去重复启动 Python 的开销。示例最后一步需要安装 `data` 可选依赖。
+
+```bash
+stata-cli --no-daemon stream <<'JSONL'
+{"id":1,"cmd":"run","code":"sysuse auto, clear"}
+{"id":2,"cmd":"run","code":"regress price mpg weight"}
+{"id":3,"cmd":"return","type":"e"}
+{"id":4,"cmd":"matrix","name":"e(b)"}
+{"id":5,"cmd":"data","if":"foreign == 1","rows":3}
+JSONL
+```
+
+每个非空行提交一个 JSON 对象，执行后立即返回一行 JSON，包含 `id`（可选的字符串或整数）、`success` 和原命令的结果字段。还支持 `{"cmd":"do","path":"analysis.do"}` 和 `{"cmd":"vars"}`。`return` 可指定 `r`（默认）、`e` 或 `s`。
+
+- `--no-daemon` 使用独立会话，输入结束后退出。默认复用启动时已有的指定守护进程，未启动时使用独立会话。共享守护进程时，其他客户端可能在两条请求之间改变数据。
+- 默认遇错即停。`stream --keep-going` 可在命令失败（退出码 1）或输入无效（退出码 2）后继续。初始化或通信失败（退出码 3）始终停止。断线时已提交的命令可能已经执行，客户端不会自动重跑。
+- 可在 `stream` 前加 `--compact` 或 `--max-tokens` 控制文本输出，用重定向保存全部响应。升级后请先保存工作再重启旧守护进程，让引擎更新生效。
+
+### 测量调用开销
+
+在仓库根目录运行以下命令，默认使用同一个本地守护进程和模拟引擎，比较逐次启动与流式调用的总耗时。
+
+```bash
+python -m pip install -e '.[data]'
+python -m unittest discover -s tests
+python benchmarks/stream.py
+```
+
+如已安装 Stata，用 `stata-cli --session bench daemon start` 启动专用会话，执行 `python benchmarks/stream.py --session bench`，最后用 `stata-cli --session bench daemon stop` 关闭。该测试使用 `display 1+1`，计时包含客户端启动。运行测试前设置 `STATA_CLI_TEST_REAL=1` 可额外验证真实回归、系数矩阵和筛选预览，默认使用 MP 版，也可设置 `STATA_CLI_TEST_EDITION=se` 或 `be`。
+
 ## 守护进程模式
 
-守护进程在后台保持 PyStata 常驻 — 执行时间从 **~2-3 秒降至 ~85 毫秒**（35 倍加速）。
+守护进程让 PyStata 在后台常驻，多次独立调用 CLI 时可以继续使用已加载的数据。
 
 ```bash
 stata-cli daemon start       # 启动后台守护进程

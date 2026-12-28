@@ -14,12 +14,12 @@
 
 An agent-native command-line interface for [Stata](https://www.stata.com/) via PyStata. Let Codex, Claude Code, Cursor, and other AI coding agents run `.do` files, inspect datasets, retrieve econometric results as JSON, and export graphs from the terminal. A persistent daemon keeps repeated analyses fast.
 
-[Install](#installation--quick-start) · [AI Agent](#quick-start-ai-agent) · [Commands](#commands) · [Daemon](#daemon-mode) · [Advanced](#advanced-usage) · [Contributing](#contributing)
+[Install](#installation--quick-start) · [AI Agent](#quick-start-ai-agent) · [Commands](#commands) · [Stream](#stream) · [Daemon](#daemon-mode) · [Advanced](#advanced-usage) · [Contributing](#contributing)
 
 ## Why stata-cli?
 
 - **Agent-Native Design** — Structured JSON output, exit codes, and a [SKILL.md](SKILL.md) definition out of the box — AI Agents can operate Stata with zero extra setup
-- **Sub-Second Execution** — Daemon mode keeps PyStata alive in the background, reducing startup from ~2-3s to ~85ms (35x speedup)
+- **Fast repeated calls** — Keep Stata running with a daemon or send multiple requests through one `stream` process.
 - **Full Coverage** — Run code, execute `.do` files, view data, browse help, export graphs, interrupt execution — everything you need from one binary
 - **AI-Friendly & Optimized** — Compact output mode, token limit management, structured JSON responses, and graph auto-naming — designed for Agent tool-use
 - **Open Source, Zero Barriers** — MIT license, ready to use, just `pip install`
@@ -170,7 +170,7 @@ stata-cli data
 stata-cli data --if "price>5000" --rows 50
 ```
 
-Returns the current dataset as JSON with columns, data, types, and row counts.
+Install the `data` extra for pandas and NumPy. `--rows` accepts any positive integer. Filtered previews count all matches in a temporary Stata frame and transfer only the requested rows to pandas. `total_rows` counts matches and `index` gives zero-based positions in the original data.
 
 ### `help` — Browse Stata Help
 
@@ -273,9 +273,41 @@ stata-cli skill reghdfe        # reghdfe package guide
 
 Built-in reference library covering data management, econometrics, causal inference, graphics, Mata programming, and 20+ community packages. Aliases supported (e.g. `did` for `difference-in-differences`, `panel` for `panel-data`).
 
+## Stream
+
+Use `run -` for one script with one output. Use `stream` when an agent needs separate results or chooses its next command based on the last reply. Keep stdin open across requests to pay Python startup once. Install the `data` extra for the last step.
+
+```bash
+stata-cli --no-daemon stream <<'JSONL'
+{"id":1,"cmd":"run","code":"sysuse auto, clear"}
+{"id":2,"cmd":"run","code":"regress price mpg weight"}
+{"id":3,"cmd":"return","type":"e"}
+{"id":4,"cmd":"matrix","name":"e(b)"}
+{"id":5,"cmd":"data","if":"foreign == 1","rows":3}
+JSONL
+```
+
+Each nonblank line is one JSON object. The CLI immediately writes one JSON line per processed request, with `id` (optional string or integer), `success` and the usual command fields. Also supported are `{"cmd":"do","path":"analysis.do"}` and `{"cmd":"vars"}`. For `return`, choose `r` (default), `e` or `s`.
+
+- `--no-daemon` creates a private session that ends at EOF. By default, `stream` reuses the selected daemon if available at startup, otherwise it creates a private session. Other clients can interleave requests on a shared daemon.
+- The first failure stops the stream. `stream --keep-going` continues after command errors (exit 1) or invalid input (exit 2). Initialization or transport failures always stop it (exit 3). A disconnected request may already have run. The CLI never replays it.
+- Use `--compact` or `--max-tokens` before `stream` for text output. Redirect stdout to save replies. After an upgrade, save your work before restarting an old daemon to pick up engine changes.
+
+### Measuring overhead
+
+From a source checkout, run the tests and compare separate invocations with one stream using the same local daemon and a stub engine.
+
+```bash
+python -m pip install -e '.[data]'
+python -m unittest discover -s tests
+python benchmarks/stream.py
+```
+
+For a real comparison, start a dedicated session with `stata-cli --session bench daemon start`, run `python benchmarks/stream.py --session bench`, then stop it with `stata-cli --session bench daemon stop`. This measures wall time for repeated `display 1+1` requests, including process startup. To test the regression workflow, set `STATA_CLI_TEST_REAL=1` before running the tests (optionally set `STATA_CLI_TEST_EDITION=se` or `be`).
+
 ## Daemon Mode
 
-The daemon keeps PyStata alive in the background — reduces execution time from **~2-3s to ~85ms** (35x speedup).
+A daemon keeps PyStata and your dataset alive across independent CLI invocations.
 
 ```bash
 stata-cli daemon start       # Start background daemon

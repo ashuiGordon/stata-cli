@@ -8,8 +8,8 @@ import sys
 import click
 
 from . import __version__
-from .engine import StataEngine, Result
-from .output_filter import apply_compact_filter, check_token_limit, clean_log_wrapper
+from .result import Result
+from .output_filter import format_output
 from .utils import detect_stata_path
 
 
@@ -57,73 +57,55 @@ def cli(ctx, stata_path, edition, compact, use_json, timeout, max_tokens, no_dae
     ctx.obj["log_file"] = log_file
 
 
-def _get_engine(ctx) -> StataEngine:
+def _new_engine(ctx):
+    from .engine import StataEngine
     stata_path = ctx.obj["stata_path"] or detect_stata_path()
     if not stata_path:
-        click.echo("Error: Stata installation not found.", err=True)
-        click.echo("Set --stata-path or the STATA_PATH environment variable.", err=True)
-        _exit(EXIT_INIT_FAILURE)
+        raise RuntimeError("Stata installation not found. Set --stata-path or STATA_PATH.")
+    return StataEngine(stata_path, ctx.obj["edition"], graphs_dir=ctx.obj["graphs_dir"],
+                       graph_format=ctx.obj["graph_format"])
+
+
+def _get_engine(ctx):
     try:
-        engine = StataEngine(stata_path, ctx.obj["edition"], graphs_dir=ctx.obj.get("graphs_dir"), graph_format=ctx.obj.get("graph_format", "png"))
-        return engine
+        return _new_engine(ctx)
     except Exception as exc:
         click.echo(f"Error initializing Stata: {exc}", err=True)
         _exit(EXIT_INIT_FAILURE)
 
 
 def _try_daemon(ctx, cmd_type: str, payload: dict) -> Result | None:
-    """Try to route through daemon. Returns None if daemon unavailable."""
-    if ctx.obj.get("no_daemon"):
+    resp = _try_daemon_dict(ctx, cmd_type, payload)
+    if resp is None:
         return None
-    try:
-        from .daemon import DaemonClient
-        client = DaemonClient(ctx.obj.get("session", "default"))
-        if not client.is_running():
-            return None
-        if not client.connect():
-            return None
-        resp = client.send(cmd_type, payload)
-        client.close()
-        return Result(
-            success=resp.get("success", resp.get("status") == "success"),
-            output=resp.get("output", ""),
-            error=resp.get("error", ""),
-            execution_time=resp.get("execution_time", 0.0),
-            return_code=resp.get("return_code", 0),
-            extra=resp.get("extra", {}),
-        )
-    except Exception:
-        return None
+    return Result(
+        success=resp.get("success", resp.get("status") == "success"),
+        output=resp.get("output", ""),
+        error=resp.get("error", ""),
+        execution_time=resp.get("execution_time", 0.0),
+        return_code=resp.get("return_code", 0),
+        extra=resp.get("extra", {}),
+    )
 
 
 def _try_daemon_dict(ctx, cmd_type: str, payload: dict) -> dict | None:
-    """Try to route a dict-returning command through daemon. Returns None if unavailable."""
+    """Only fall back to direct execution before submitting a request."""
     if ctx.obj.get("no_daemon"):
         return None
-    try:
-        from .daemon import DaemonClient
-        client = DaemonClient(ctx.obj.get("session", "default"))
-        if not client.is_running():
-            return None
-        if not client.connect():
-            return None
-        resp = client.send(cmd_type, payload)
-        client.close()
-        return resp
-    except Exception:
+    from .daemon import DaemonClient
+    client = DaemonClient(ctx.obj["session"])
+    if not client.connect():
         return None
+    try:
+        return client.send(cmd_type, payload)
+    except (OSError, ValueError) as exc:
+        return {"status": "error", "error": f"Daemon request failed (not retried): {exc}"}
+    finally:
+        client.close()
 
 
 def _print_result(result, compact: bool, use_json: bool = False, max_tokens: int = 0, filter_echo: bool = False, log_file: str = None) -> None:
-    output = result.output
-    if output:
-        output = clean_log_wrapper(output)
-        if compact:
-            output = apply_compact_filter(output, filter_command_echo=filter_echo)
-        if max_tokens > 0:
-            output, _ = check_token_limit(output, max_tokens)
-        result.output = output
-
+    output = result.output = format_output(result.output, compact, max_tokens, filter_echo)
     graphs = result.extra.get("graphs", []) if result.extra else []
 
     if use_json:
@@ -179,6 +161,25 @@ def run(ctx, code):
     _print_result(result, ctx.obj["compact"], use_json=ctx.obj["json"], max_tokens=ctx.obj["max_tokens"], log_file=ctx.obj.get("log_file"))
 
 
+@cli.command()
+@click.option("--keep-going", is_flag=True, help="Continue after invalid requests or Stata errors.")
+@click.pass_context
+def stream(ctx, keep_going):
+    """Execute JSON Lines on stdin in one session, flushing one JSON reply per line.
+
+    \b
+    {"id":1,"cmd":"run","code":"sysuse auto, clear"}
+    {"id":2,"cmd":"data","rows":5}
+    """
+    from .stream import run_stream
+
+    if ctx.obj["log_file"]:
+        raise click.UsageError("Redirect stream stdout to save the JSON Lines log.")
+    code = run_stream(ctx.obj, lambda: _new_engine(ctx), keep_going)
+    if code:
+        _exit(code)
+
+
 @cli.command("do")
 @click.argument("path", type=click.Path(exists=True))
 @click.pass_context
@@ -211,7 +212,7 @@ def detect(ctx):
 
 @cli.command("data")
 @click.option("--if", "if_condition", default=None, help="Stata if condition for filtering.")
-@click.option("--rows", type=int, default=10000, help="Maximum rows to return.")
+@click.option("--rows", type=click.IntRange(min=1), default=10000, help="Maximum rows to return.")
 @click.pass_context
 def data_cmd(ctx, if_condition, rows):
     """View the current dataset as JSON.
@@ -221,21 +222,12 @@ def data_cmd(ctx, if_condition, rows):
       stata-cli data
       stata-cli data --if "price>5000" --rows 50
     """
-    # Try daemon first
-    try:
-        from .daemon import DaemonClient
-        client = DaemonClient(ctx.obj.get("session", "default"))
-        if not ctx.obj.get("no_daemon") and client.is_running() and client.connect():
-            resp = client.send("get_data", {"if_condition": if_condition, "max_rows": rows})
-            client.close()
-            click.echo(json.dumps(resp, ensure_ascii=False, indent=2))
-            return
-    except Exception:
-        pass
-
-    engine = _get_engine(ctx)
-    resp = engine.get_data(if_condition=if_condition, max_rows=rows)
+    resp = _try_daemon_dict(ctx, "get_data", {"if_condition": if_condition, "max_rows": rows})
+    if resp is None:
+        resp = _get_engine(ctx).get_data(if_condition=if_condition, max_rows=rows)
     click.echo(json.dumps(resp, ensure_ascii=False, indent=2))
+    if resp.get("status") == "error":
+        _exit(EXIT_STATA_ERROR)
 
 
 @cli.command("help")

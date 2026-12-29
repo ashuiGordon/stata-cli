@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Read Stata regression results in Python | stata-cli</title>
+  <meta name="description" content="Use subprocess and JSON Lines to fit a model in one Stata session, then read the stored statistics and coefficients into Python.">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/guides/python/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/guides/python/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/guides/python/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/guides/python/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Read Stata regression results in Python | stata-cli">
+  <meta property="og:description" content="Use subprocess and JSON Lines to fit a model in one Stata session, then read the stored statistics and coefficients into Python.">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/guides/python/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/graph.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/bead.png" type="image/png">
+  <link rel="preload" href="../../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../site.css?v=2">
+  <script defer src="../../site.js?v=2"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Read Stata regression results in Python",
+    "description": "Use subprocess and JSON Lines to fit a model in one Stata session, then read the stored statistics and coefficients into Python.",
+    "url": "https://ashuigordon.github.io/stata-cli/guides/python/",
+    "inLanguage": "en",
+    "mainEntityOfPage": "https://ashuigordon.github.io/stata-cli/guides/python/",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "stata-cli",
+      "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+      "url": "https://ashuigordon.github.io/stata-cli/",
+      "@id": "https://ashuigordon.github.io/stata-cli/#source"
+    },
+    "image": "https://ashuigordon.github.io/stata-cli/assets/graph.webp"
+  }
+  </script>
+</head>
+<body class="guide" id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast wrap">
+    <a href="../../" class="wordmark" aria-label="stata-cli home">stata-cli<img src="../../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="../../#quickstart" class="pill">Get started <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Open navigation"><span aria-hidden="true" class="icon"></span></button>
+    <nav id="navigation" aria-label="Main">
+      <a href="../../">Overview</a>
+      <a href="../../#guides">Guides</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="../../zh/guides/python/" hreflang="zh-Hans" lang="zh-Hans">中文</a>
+    </nav>
+  </header>
+  <main id="main">
+    <article class="wrap">
+      <header class="guide-heading">
+        <div>
+          <p class="eyebrow"><a href="../../#guides">Guides</a> / Python</p>
+          <h1>Read Stata regression results in Python</h1>
+          <p class="dek">Use subprocess and JSON Lines to fit a model in one Stata session, then read the stored statistics and coefficients into Python.</p>
+        </div>
+        <img width="1122" height="1402" src="../../assets/graph.webp" alt="">
+      </header>
+      <div class="reading">
+        <aside aria-label="Sections">
+          <p class="eyebrow">On this page</p>
+          <a href="#step-1"><span>01</span>Prepare the Python environment</a>
+          <a href="#step-2"><span>02</span>Fit once and read two sets of results</a>
+          <a href="#step-3"><span>03</span>Adapt the batch to your analysis</a>
+        </aside>
+        <div class="prose">
+        <h2 id="step-1">Prepare the Python environment</h2>
+        <p>Use Python 3.9 or later on a machine with a licensed copy of Stata 17 or later. Install <a href="https://pypi.org/project/stata-cli/">stata-cli</a> in your active environment. Version 0.6.0 introduced <code>stream</code>. The Python script below uses the standard library, and the CLI loads the PyStata library bundled with Stata.</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-1" aria-label="Copy example 1"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-1">python -m pip install -U "stata-cli&gt;=0.6.0"
+stata-cli --no-daemon detect</code></pre>
+        </div>
+        <p>Confirm that the second command prints your Stata installation path. If Python later reports <code>FileNotFoundError</code> for <code>stata-cli</code>, run the script from this same activated environment so it can find the executable.</p>
+        <h2 id="step-2">Fit once and read two sets of results</h2>
+        <p>Save the script as <code>auto_price.py</code>. It fits a model on Stata’s built-in automobile data, reads the estimation statistics and then requests the coefficient vector. The three requests share one private Stata session. Sending them to separate <code>--no-daemon</code> processes would lose the estimates after the first call.</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-2" aria-label="Copy example 2"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-2">import json
+import subprocess
+
+requests = [
+    {"cmd": "run", "code": "sysuse auto, clear\nregress price mpg weight"},
+    {"cmd": "return", "type": "e"},
+    {"cmd": "matrix", "name": "e(b)"},
+]
+batch = "".join(json.dumps(item) + "\n" for item in requests)
+proc = subprocess.run(
+    ["stata-cli", "--no-daemon", "stream"],
+    input=batch, capture_output=True, text=True, timeout=60,
+)
+replies = [json.loads(line) for line in proc.stdout.splitlines()]
+for reply in replies:
+    if not reply["success"]:
+        raise RuntimeError(reply.get("error") or reply)
+if proc.returncode or len(replies) != len(requests):
+    raise RuntimeError(proc.stderr or "Incomplete Stata response")
+
+stats = replies[1]["results"]
+matrix = replies[2]
+coef = dict(zip(matrix["col_names"], matrix["data"][0]))
+print(f"N = {int(stats['N'])}, R2 = {stats['r2']:.4f}")
+print(f"mpg = {coef['mpg']:.4f}, weight = {coef['weight']:.4f}")</code></pre>
+        </div>
+        <p>Run <code>python auto_price.py</code>. You should see <code>N = 74, R2 = 0.2934</code> and <code>mpg = -49.5122, weight = 1.7466</code>. Pairing the column names with the first row lets you look up each coefficient by variable name, even if you change the predictor order.</p>
+        <h2 id="step-3">Adapt the batch to your analysis</h2>
+        <p>JSON Lines uses one JSON object per line. <code>json.dumps</code> escapes the newline between Stata commands inside the first request. The newline appended after each object separates requests. The CLI replies in order and closes this private session when its input ends. Python’s <code>subprocess.run</code> collects all replies before returning.</p>
+        <p>To use an existing do-file, replace the first request with <code>{"cmd": "do", "path": "analysis.do"}</code>. Ensure the intended model is the final estimation command, since the next model replaces the results in <code>e()</code>. Update the coefficient names to match your variables.</p>
+        </div>
+      </div>
+    </article>
+    <section class="section wrap guides" aria-label="More guides">
+      <p class="eyebrow">More guides</p>
+      <div class="guide-links">
+        <a href="../../guides/agents/">
+          <span class="eyebrow">01</span>
+          <span>Run Stata with Codex, Claude Code or Cursor</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="../../guides/benchmarks/">
+          <span class="eyebrow">03</span>
+          <span>Benchmarking 20 Stata commands</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">ashuiGordon/stata-cli on GitHub</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="#top" class="to-top">Back to top <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

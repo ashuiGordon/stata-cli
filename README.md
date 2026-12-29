@@ -1,28 +1,32 @@
-
-
 # stata-cli
 
-> **The agent-native Stata CLI for empirical research**
+> **A Stata CLI for AI agents, built on PyStata**
 
-![stata-cli: agent-native Stata CLI for AI coding agents](assets/banner.png)
+![stata-cli: agent-native Stata CLI for AI coding agents](https://raw.githubusercontent.com/ashuiGordon/stata-cli/main/assets/banner.png)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python Version](https://img.shields.io/badge/python-%3E%3D3.9-blue.svg)](https://www.python.org/)
 [![npm version](https://img.shields.io/npm/v/stata-cli.svg)](https://www.npmjs.com/package/stata-cli)
 
-[中文版](docs/README.zh.md) | [English](README.md)
+[Website](https://ashuigordon.github.io/stata-cli/) · [PyPI](https://pypi.org/project/stata-cli/) · [npm](https://www.npmjs.com/package/stata-cli) · [中文文档](https://github.com/ashuiGordon/stata-cli/blob/main/docs/README.zh.md)
 
-An agent-native command-line interface for [Stata](https://www.stata.com/) via PyStata. Let Codex, Claude Code, Cursor, and other AI coding agents run `.do` files, inspect datasets, retrieve econometric results as JSON, and export graphs from the terminal. A persistent daemon keeps repeated analyses fast.
+[ashuiGordon/stata-cli](https://github.com/ashuiGordon/stata-cli) runs [Stata](https://www.stata.com/) locally through PyStata. Run a do-file, inspect a dataset, or export a graph from your terminal, Codex, Claude Code, or Cursor. Keep a Stata session open and use `stata-cli stream` to send JSON Lines requests and read regression results without reloading your data.
 
 [Install](#installation--quick-start) · [AI Agent](#quick-start-ai-agent) · [Commands](#commands) · [Stream](#stream) · [Daemon](#daemon-mode) · [Advanced](#advanced-usage) · [Contributing](#contributing)
 
+## Guides
+
+- [Run Stata with Codex, Claude Code or Cursor](https://ashuigordon.github.io/stata-cli/guides/agents/) — run a do-file and check its estimates.
+- [Call Stata from Python](https://ashuigordon.github.io/stata-cli/guides/python/) — read the sample size, R² and coefficient matrix over JSON Lines.
+- [Reproduce the 20-command benchmark](https://ashuigordon.github.io/stata-cli/guides/benchmarks/) — compare separate calls with a stream on the same warm daemon.
+
 ## Why stata-cli?
 
-- **Agent-Native Design** — Structured JSON output, exit codes, and a [SKILL.md](SKILL.md) definition out of the box — AI Agents can operate Stata with zero extra setup
+- **Agent-Native Design** — Structured JSON output, exit codes, and a [SKILL.md](https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md) definition out of the box — AI Agents can operate Stata with zero extra setup
 - **Fast repeated calls** — Keep Stata running with a daemon or send multiple requests through one `stream` process.
 - **Full Coverage** — Run code, execute `.do` files, view data, browse help, export graphs, interrupt execution — everything you need from one binary
 - **AI-Friendly & Optimized** — Compact output mode, token limit management, structured JSON responses, and graph auto-naming — designed for Agent tool-use
-- **Open Source, Zero Barriers** — MIT license, ready to use, just `pip install`
+- **Open source** — The CLI uses the MIT license. Stata requires a separate license.
 - **Up and Running in Seconds** — Auto-detects your Stata installation, from install to first command in 2 steps
 
 ## Features
@@ -64,7 +68,7 @@ Choose **one** of the following methods:
 pip install stata-cli
 ```
 
-**Option 2 — From npm / npx (zero Python setup):**
+**Option 2 — From npm / npx**
 
 ```bash
 # One-shot usage
@@ -95,7 +99,7 @@ stata-cli run "display 1+1"
 
 # 3. Start daemon for fast execution
 stata-cli daemon start
-stata-cli run "sysuse auto, clear"    # ~85ms!
+stata-cli run "sysuse auto, clear"    # Reuse the running session
 ```
 
 ## Quick Start (AI Agent)

@@ -1,6 +1,6 @@
 # stata-cli
 
-> **面向实证研究的 Agent 原生 Stata CLI**
+> **基于 PyStata 的 Stata 命令行工具，支持 AI 编程助手**
 
 ![stata-cli：面向 AI 编程 Agent 的 Stata 命令行工具](../assets/banner.png)
 
@@ -8,11 +8,17 @@
 [![Python Version](https://img.shields.io/badge/python-%3E%3D3.9-blue.svg)](https://www.python.org/)
 [![npm version](https://img.shields.io/npm/v/stata-cli.svg)](https://www.npmjs.com/package/stata-cli)
 
-[中文版](README.zh.md) | [English](../README.md)
+[中文官网](https://ashuigordon.github.io/stata-cli/zh/) · [PyPI](https://pypi.org/project/stata-cli/) · [npm](https://www.npmjs.com/package/stata-cli) · [English](https://github.com/ashuiGordon/stata-cli#readme)
 
-一个基于 PyStata、面向 AI 编程 Agent 的 [Stata](https://www.stata.com/) 命令行工具。让 Codex、Claude Code、Cursor 等 Agent 能够运行 `.do` 文件、检查数据集、以 JSON 获取计量分析结果并导出图表；常驻守护进程可加速连续实证分析。
+[ashuiGordon/stata-cli](https://github.com/ashuiGordon/stata-cli) 通过 PyStata 调用本机的 [Stata](https://www.stata.com/)。你可以在终端、Codex、Claude Code 或 Cursor 中运行 `.do` 文件、检查数据集和导出图表。用 `stata-cli stream` 逐行发送 JSON 请求，就能在同一个 Stata 会话中连续读取回归结果，无需重复加载数据。
 
 [安装](#安装与快速开始) · [AI Agent](#ai-agent-快速开始) · [命令](#命令) · [流式执行](#流式执行) · [守护进程](#守护进程模式) · [进阶](#进阶用法) · [贡献](#贡献)
+
+## 实证教程
+
+- [用 Codex、Claude Code 或 Cursor 运行 Stata](https://ashuigordon.github.io/stata-cli/zh/guides/agents/) — 从 do 文件到可核对的回归结果。
+- [用 Python 调用 Stata](https://ashuigordon.github.io/stata-cli/zh/guides/python/) — 用 JSON Lines 提取样本量、R² 和系数矩阵。
+- [复现 20 条短命令的性能测试](https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/) — 在同一预热会话中比较多次调用和单个流式客户端。
 
 ## 为什么选择 stata-cli？
 
@@ -20,7 +26,7 @@
 - **加速连续调用** — 守护进程让 Stata 常驻，`stream` 还能让多条请求共用一个 Python 客户端。
 - **功能全覆盖** — 运行代码、执行 `.do` 文件、查看数据、浏览帮助、导出图表、中断执行 — 一个工具搞定一切
 - **AI 友好优化** — 精简输出模式、Token 限制管理、结构化 JSON 响应、图表自动命名 — 专为 Agent 工具调用设计
-- **开源无门槛** — MIT 协议，开箱即用，`pip install` 即可
+- **开源命令行** — stata-cli 采用 MIT 许可协议，需要另行安装已授权的 Stata
 - **秒级上手** — 自动检测 Stata 安装路径，从安装到第一条命令只需 2 步
 
 ## 功能概览
@@ -62,7 +68,7 @@
 pip install stata-cli
 ```
 
-**方式二 — npm / npx（无需 Python 环境）：**
+**方式二 — npm / npx：**
 
 ```bash
 # 一次性使用
@@ -93,7 +99,7 @@ stata-cli run "display 1+1"
 
 # 3. 启动守护进程加速执行
 stata-cli daemon start
-stata-cli run "sysuse auto, clear"    # ~85ms！
+stata-cli run "sysuse auto, clear"    # 复用常驻会话
 ```
 
 ## AI Agent 快速开始

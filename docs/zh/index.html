@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>stata-cli 中文官网 — 用 AI 助手和 PyStata 运行 Stata | ashuiGordon</title>
+  <meta name="description" content="通过 stata-cli 从终端、Codex、Claude Code 或 Cursor 调用本机 Stata。安装命令、Python 调用示例、流式执行教程与可复现的性能测试。">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/zh/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/">
+  <link rel="icon" href="../assets/bead.png" type="image/png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="stata-cli 中文官网 — 用 AI 助手和 PyStata 运行 Stata | ashuiGordon">
+  <meta property="og:description" content="运行本机 Stata 的 .do 文件，读取结构化回归结果。">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/zh/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/keycap.jpg">
+  <meta property="og:image:alt" content="刻有终端提示符的玻璃键帽">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../site.css?v=2">
+  <script src="../site.js?v=2" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "@id": "https://ashuigordon.github.io/stata-cli/#source",
+    "name": "stata-cli",
+    "url": "https://ashuigordon.github.io/stata-cli/",
+    "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "sameAs": [
+      "https://github.com/ashuiGordon/stata-cli",
+      "https://pypi.org/project/stata-cli/",
+      "https://www.npmjs.com/package/stata-cli"
+    ],
+    "description": "通过 PyStata 在本机运行 Stata，支持常驻会话和 JSON Lines 流式请求。",
+    "programmingLanguage": "Python",
+    "runtimePlatform": "Python 3.9+ with Stata 17+ and PyStata",
+    "license": "https://opensource.org/licenses/MIT",
+    "version": "0.6.0",
+    "image": "https://ashuigordon.github.io/stata-cli/assets/keycap.jpg"
+  }
+  </script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳至正文</a>
+  <header class="mast wrap">
+    <a class="wordmark" href="#top" aria-label="stata-cli 首页">stata-cli<img src="../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="#quickstart" class="pill">开始使用 <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="打开导航">
+      <span aria-hidden="true" class="icon"></span>
+    </button>
+    <nav id="navigation" aria-label="主导航">
+      <a href="#top" aria-current="location">概览</a>
+      <a href="#workflow">工作流</a>
+      <a href="#benchmarks">性能</a>
+      <a href="#guides">教程</a>
+      <a href="https://github.com/ashuiGordon/stata-cli/blob/main/docs/README.zh.md">文档</a>
+      <a href="../" lang="en" hreflang="en">English</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-heading">
+      <div class="hero-art">
+        <img fetchpriority="high" width="1254" height="1254" src="../assets/keycap.webp" alt="刻有终端提示符的透明键帽在黑色背景上折射彩虹">
+      </div>
+      <div class="intro">
+        <a class="eyebrow version" href="https://github.com/ashuiGordon/stata-cli/releases/tag/v0.6.0">v0.6.0 <span>/</span> 开源项目</a>
+        <h1 id="hero-heading"><span class="line"><span>用 AI 运行</span></span> <span class="line"><span>Stata。</span></span></h1>
+        <p>在本机执行 .do 文件，<br class="wide">直接读取结构化回归结果。</p>
+        <button type="button" class="install-command" data-copy="install-command" aria-label="复制 pip install stata-cli">
+          <span class="icon prompt" aria-hidden="true"></span><code id="install-command">pip install stata-cli</code>
+          <span class="icon copy" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section wrap" id="workflow" aria-labelledby="workflow-heading">
+      <div class="section-top">
+        <div>
+          <p class="eyebrow">01 / 工作流</p>
+          <h2 id="workflow-heading" data-reveal>从一行命令<br>到回归系数。</h2>
+        </div>
+        <button class="stream-command" type="button" data-copy="stream-command" aria-label="复制独立会话启动命令">
+          <code id="stream-command">stata-cli --no-daemon stream</code>
+          <span class="icon copy" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="workflow-grid" id="capabilities">
+        <figure class="research-photo" data-reveal>
+          <img loading="lazy" src="../assets/graph.webp" width="1122" height="1402" alt="玻璃球放大散点图中向下倾斜的回归线">
+        </figure>
+        <div class="walkthrough" data-reveal>
+          <h3>一个会话，<br>连续读取结果。</h3>
+          <p>每行发送一条 JSON 请求。Stata 按顺序返回结果，并在内存中保留数据和估计结果。</p>
+          <div class="steps">
+            <details name="workflow" open>
+              <summary>拟合模型<span class="icon plus" aria-hidden="true"></span></summary>
+              <div>
+                <code class="request">{"cmd":"run","code":"sysuse auto, clear\nregress price mpg weight"}</code>
+                <p>用 Stata 自带的 auto 数据集，根据 74 辆汽车的油耗表现和重量估计车价。</p>
+              </div>
+            </details>
+            <details name="workflow">
+              <summary>读取估计结果<span class="icon plus" aria-hidden="true"></span></summary>
+              <div>
+                <code class="request">{"cmd":"return","type":"e"}</code>
+                <p>样本量 N = 74，决定系数 R² = 0.2934。</p>
+              </div>
+            </details>
+            <details name="workflow">
+              <summary>提取回归系数<span class="icon plus" aria-hidden="true"></span></summary>
+              <div>
+                <code class="request">{"cmd":"matrix","name":"e(b)"}</code>
+                <p>mpg 的系数为 −49.5122，weight 的系数为 1.7466。</p>
+              </div>
+            </details>
+          </div>
+          <button type="button" class="text-action" data-copy="workflow">复制完整 Shell 示例 <span class="icon copy" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="benchmarks" aria-labelledby="benchmark-heading">
+      <p class="eyebrow">02 / 性能测试</p>
+      <div class="performance">
+        <div>
+          <h2 id="benchmark-heading" data-reveal>20 条请求<br>149 毫秒。</h2>
+          <p>用 <code>stream</code> 复用客户端，可以省去重复启动 Python 的时间。本次测试中，短命令的总耗时约为逐条调用的六分之一。</p>
+          <a class="text-action" href="./guides/benchmarks/">复现测试 <span class="icon diagonal" aria-hidden="true"></span></a>
+        </div>
+        <figure class="comparison" data-reveal>
+          <figcaption class="eyebrow">20 条短命令的总耗时</figcaption>
+          <div class="measure">
+            <div>逐条启动客户端 <strong>943 ms</strong></div>
+            <meter aria-label="独立客户端耗时，毫秒" min="0" max="943.16" value="943.16">943 ms</meter>
+          </div>
+          <div class="measure">
+            <div>复用一个客户端 <strong>149 ms</strong></div>
+            <meter aria-label="复用客户端耗时，毫秒" min="0" max="943.16" value="148.83">149 ms</meter>
+          </div>
+          <p>在 Apple M3 Pro 上，使用 v0.6.0 和 StataNow/MP 19.5。预热后重复执行 <code>display 1+1</code>，取五轮总耗时的中位数，包含客户端启动时间。</p>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section wrap guides" id="guides" aria-labelledby="guides-heading">
+      <p class="eyebrow">03 / 实证教程</p>
+      <h2 id="guides-heading" data-reveal>动手试一试。</h2>
+      <div class="guide-links">
+        <a href="./guides/agents/">
+          <span class="eyebrow">01</span>
+          <span>用 Codex、Claude Code 或 Cursor 运行 Stata</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="./guides/python/">
+          <span class="eyebrow">02</span>
+          <span>用 Python 调用 Stata，读取回归结果</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="./guides/benchmarks/">
+          <span class="eyebrow">03</span>
+          <span>实测 Stata 连续执行 20 条命令的耗时</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="section wrap faq" id="faq" aria-labelledby="faq-heading">
+      <p class="eyebrow">04 / 常见问题</p>
+      <h2 id="faq-heading" data-reveal>答疑。</h2>
+      <details>
+        <summary>需要安装 Stata 吗？<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>需要。在 macOS、Windows 或 Linux 上安装已授权的 Stata 17 或更高版本，以及 Python 3.9 或更高版本。命令行会调用 Stata 自带的 PyStata 库。</p>
+      </details>
+      <details>
+        <summary>除了回归，还能做什么？<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>用 <code>stata-cli do analysis.do</code> 执行 do 文件，也可以查看变量和值标签、预览数据或导出图表。更多示例见<a href="https://github.com/ashuiGordon/stata-cli/blob/main/docs/README.zh.md#命令">命令列表</a>。</p>
+      </details>
+      <details>
+        <summary>支持哪些 AI 编程助手？<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>Codex、Claude Code、Cursor 等可以使用终端的助手都能调用。可以让助手先阅读<a href="https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md">Stata 技能说明</a>，了解命令示例和常见问题。</p>
+      </details>
+      <details>
+        <summary>数据会发送到哪里？<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>命令在本机 Stata 中执行。AI 助手可以读取输出，并可能将其发送给模型服务商。处理敏感数据前，请检查助手的隐私设置。</p>
+      </details>
+      <details>
+        <summary>什么时候需要常驻进程？<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>使用 <code>stata-cli daemon start</code> 在多次命令行调用之间保留数据和估计结果。若要隔离任务，使用 <code>stata-cli --no-daemon stream</code>，输入结束后会话自动关闭。</p>
+      </details>
+    </section>
+
+    <section class="start wrap" id="quickstart" aria-labelledby="start-heading">
+      <p class="eyebrow">05 / 快速上手</p>
+      <h2 id="start-heading" data-reveal>开始使用。</h2>
+      <div class="start-grid">
+        <p>安装 stata-cli，检测本机 Stata，然后执行第一条命令。需要 Stata 17+ 和 Python 3.9+。</p>
+        <div class="installer">
+          <div class="methods">
+            <div role="group" aria-label="安装方式">
+              <button type="button" aria-pressed="true" data-method="pip">pip</button>
+              <button type="button" aria-pressed="false" data-method="npx">npx</button>
+              <button type="button" aria-pressed="false" data-method="source">源码</button>
+            </div>
+            <button class="text-action" type="button" data-copy="commands" aria-label="复制安装命令">复制 <span class="icon copy" aria-hidden="true"></span></button>
+          </div>
+          <pre><code id="commands">python -m pip install -U 'stata-cli[data]'
+stata-cli detect
+stata-cli run "display 1+1"</code></pre>
+          <p id="method-note">data 扩展包含 pandas 和 NumPy，可用于预览数据。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub 上的 ashuiGordon/stata-cli</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="https://github.com/ashuiGordon/stata-cli/releases">更新记录</a>
+      <a href="https://github.com/ashuiGordon/stata-cli/blob/main/docs/README.zh.md" lang="zh-Hans">中文文档</a>
+      <a href="#top" class="to-top">回到顶部 <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+    <div class="wordmark" aria-hidden="true" data-reveal>stata-cli<img src="../assets/bead.png" width="96" height="96" alt=""></div>
+    <small>采用 MIT 许可协议。Stata 是 StataCorp LLC 的注册商标。</small>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

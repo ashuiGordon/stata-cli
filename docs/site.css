@@ -247,6 +247,107 @@ footer small {display: block; color: var(--muted); font-size: clamp(14px,1.1vw,1
 }
 html:not(.js) :is(.methods,.walkthrough button,.copy) {display: none}
 html:not(.js) [data-copy] {cursor: text; user-select: text}
+/* Bilingual navigation and the reading list */
+.foot-links {flex-wrap: wrap; row-gap: 4px}
+.foot-links a {overflow-wrap: anywhere}
+nav [hreflang] {color: var(--paper); font-weight: 600}
+:lang(zh-Hans):is(h1,h2,h3) {line-height: 1.12; letter-spacing: -.02em}
+:lang(zh-Hans):is(p,summary,small) {line-height: 1.6}
+:lang(zh-Hans).intro h1 {font-size: min(7.9vw,145px); transform: none; margin: .25em 0 .28em}
+:lang(zh-Hans).intro p {line-height: 1.38}
+:lang(zh-Hans).performance h2 {font-size: min(5.75vw,104px)}
+:lang(zh-Hans).section-top h2 {line-height: 1.09}
+.guides h2 {margin-bottom: .62em}
+.guide-links {border-top: 1px solid var(--rule)}
+.guide-links a {
+  display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center;
+  gap: 1em; padding: 1.1em 0; border-bottom: 1px solid var(--rule);
+  font-size: clamp(22px,2.5vw,46px); font-weight: 560; letter-spacing: -.026em;
+}
+.guide-links .eyebrow {color: var(--muted); font-family: var(--mono); letter-spacing: .05em}
+.guide-links a:hover {color: white}
+.guide-links a:hover .diagonal {transform: translate(4px,-4px)}
+
+/* Reading pages */
+.guide-heading {
+  display: grid; grid-template-columns: 2fr 1fr; align-items: center;
+  gap: 5vw; padding: clamp(44px,5vw,92px) 0 clamp(58px,7vw,125px);
+}
+.guide-heading .eyebrow a:hover {text-decoration: underline; text-underline-offset: 4px}
+.guide-heading h1 {
+  display: block; width: auto; transform: none; font-size: clamp(36px,4.6vw,86px);
+  line-height: 1.08; letter-spacing: -.035em; margin: .42em 0 .48em;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+.guide-heading h1:lang(zh-Hans) {line-height: 1.25; letter-spacing: -.015em}
+.guide-heading .dek {font-size: clamp(19px,1.75vw,31px); max-width: 34em; color: var(--muted); text-wrap: pretty}
+.guide-heading img {width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 5%}
+.reading {
+  display: grid; grid-template-columns: minmax(190px, 26%) minmax(0, 850px);
+  column-gap: min(8vw, 140px); justify-content: center; align-items: start;
+  padding-block: clamp(40px,5vw,85px) clamp(78px,9vw,160px); border-top: 1px solid var(--rule);
+}
+.reading aside {position: sticky; top: 32px}
+.reading aside p {margin-bottom: 1.4em}
+.reading aside a {
+  display: flex; gap: .8em; font-size: clamp(16px,1.25vw,21px); padding-block: .65em;
+  border-top: 1px solid var(--rule); color: var(--muted); transition: color .22s;
+}
+.reading aside span {font: .78em/1.9 var(--mono)}
+.reading aside a:hover {color: white}
+.prose {font-size: clamp(18px,1.42vw,23px); color: #cdc8bf; line-height: 1.65; overflow-wrap: anywhere}
+.prose h2 {font-size: clamp(26px,2.4vw,40px); line-height: 1.24; margin: 2.1em 0 .7em; scroll-margin-top: 30px; color: var(--paper)}
+.prose h2:first-child {margin-top: 0}
+.prose p {margin-block: 1em}
+.prose p:lang(zh-Hans) {line-height: 1.85}
+.prose a {color: var(--paper); text-decoration: underline; text-underline-offset: .18em}
+.prose code {font-size: .88em; color: var(--paper)}
+.snippet {position: relative; margin-block: 1.6em; background: var(--dark); border-radius: 16px}
+.snippet pre {
+  overflow-x: auto; padding: 1.65em 3.9em 1.65em 1.5em; font-size: clamp(14px,1.15vw,18px);
+  line-height: 1.75; tab-size: 4; border-radius: inherit;
+}
+.snippet code {font-size: inherit}
+.snippet-copy {
+  display: none; position: absolute; top: .45em; right: .45em; width: 44px; height: 44px;
+  background: #202020; color: var(--paper); place-items: center; border-radius: 10px;
+}
+.js .snippet-copy {display: grid}
+.snippet-copy:hover {background: #383838}
+.prose table {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .94em}
+.prose caption {text-align: left; color: var(--muted); margin: 1em 0; font-size: .9em}
+.prose :is(th,td) {padding: .85em .35em; border-bottom: 1px solid var(--rule); text-align: right}
+.prose th:first-child {text-align: left}
+.prose thead {color: var(--paper); background: var(--dark)}
+.guide .guide-links {margin-top: 2.25em}
+.guide footer {margin-top: 0}
+@media (min-width: 761px) and (max-width: 1060px) {
+  nav {gap: 1.75vw; font-size: 15px}
+  .mast .wordmark {font-size: 2.35vw}
+  .mast .pill {font-size: 15px; padding-inline: 1.05em}
+  .foot-links {font-size: 15px; column-gap: 2vw}
+  .reading {column-gap: 4vw}
+}
+@media (max-width: 760px) {
+  .js nav {grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: clamp(18px,5vw,23px)}
+  html:not(.js) nav {flex-wrap: wrap}
+  :lang(zh-Hans).intro .wide {display: inline}
+  :lang(zh-Hans).intro h1 {font-size: 14vw; margin-block: .32em}
+  :lang(zh-Hans).performance h2 {font-size: min(10.4vw,66px)}
+  .guide-links a {font-size: clamp(19px,4.9vw,27px); grid-template-columns: 1.4em 1fr auto; gap: .65em; line-height: 1.34}
+  .guide-heading {grid-template-columns: 1fr; position: relative; padding-top: 36px; gap: 0}
+  .guide-heading img {display: none}
+  .guide-heading h1 {font-size: clamp(29px,8.3vw,54px); line-height: 1.12; margin-block: .6em; text-wrap: pretty}
+  .guide-heading .dek {font-size: 18px}
+  .reading {grid-template-columns: minmax(0,1fr); gap: 40px; padding-top: 28px}
+  .reading aside {position: static}
+  .snippet pre {padding: 3.7em 1.05em 1.2em; font-size: 13px}
+  .snippet-copy {font-size: 16px; top: 4px; right: 4px}
+  .prose table {font-size: clamp(13px,3.55vw,18px)}
+  .prose :is(th,td) {padding-inline: .2em}
+  .prose h2 {font-size: clamp(22px,5.85vw,32px)}
+}
+
 /* Motion is progressive. Without scripts every section stays readable. */
 @keyframes lift {
   from {opacity: 0; transform: translate3d(0,32px,0)}

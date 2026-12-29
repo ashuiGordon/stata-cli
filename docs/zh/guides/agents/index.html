@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>用 Codex、Claude Code 或 Cursor 运行 Stata | stata-cli</title>
+  <meta name="description" content="让 AI 助手在独立会话里运行 do 文件，用 Stata 自带的汽车数据核对样本量、R² 和回归系数。">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/zh/guides/agents/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/guides/agents/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/guides/agents/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/guides/agents/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="用 Codex、Claude Code 或 Cursor 运行 Stata | stata-cli">
+  <meta property="og:description" content="让 AI 助手在独立会话里运行 do 文件，用 Stata 自带的汽车数据核对样本量、R² 和回归系数。">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/zh/guides/agents/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/keycap.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../../assets/bead.png" type="image/png">
+  <link rel="preload" href="../../../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../../site.css?v=2">
+  <script defer src="../../../site.js?v=2"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "用 Codex、Claude Code 或 Cursor 运行 Stata",
+    "description": "让 AI 助手在独立会话里运行 do 文件，用 Stata 自带的汽车数据核对样本量、R² 和回归系数。",
+    "url": "https://ashuigordon.github.io/stata-cli/zh/guides/agents/",
+    "inLanguage": "zh-Hans",
+    "mainEntityOfPage": "https://ashuigordon.github.io/stata-cli/zh/guides/agents/",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "stata-cli",
+      "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+      "url": "https://ashuigordon.github.io/stata-cli/",
+      "@id": "https://ashuigordon.github.io/stata-cli/#source"
+    },
+    "image": "https://ashuigordon.github.io/stata-cli/assets/keycap.webp"
+  }
+  </script>
+</head>
+<body class="guide" id="top">
+  <a class="skip" href="#main">跳至正文</a>
+  <header class="mast wrap">
+    <a href="../../" class="wordmark" aria-label="stata-cli 首页">stata-cli<img src="../../../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="../../#quickstart" class="pill">开始使用 <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="打开导航"><span aria-hidden="true" class="icon"></span></button>
+    <nav id="navigation" aria-label="主导航">
+      <a href="../../">概览</a>
+      <a href="../../#guides">教程</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="../../../guides/agents/" hreflang="en" lang="en">English</a>
+    </nav>
+  </header>
+  <main id="main">
+    <article class="wrap">
+      <header class="guide-heading">
+        <div>
+          <p class="eyebrow"><a href="../../#guides">教程</a> / AI 实证分析</p>
+          <h1>用 Codex、Claude Code 或 Cursor 运行 Stata</h1>
+          <p class="dek">让 AI 助手在独立会话里运行 do 文件，用 Stata 自带的汽车数据核对样本量、R² 和回归系数。</p>
+        </div>
+        <img width="1254" height="1254" src="../../../assets/keycap.webp" alt="">
+      </header>
+      <div class="reading">
+        <aside aria-label="本页目录">
+          <p class="eyebrow">本页内容</p>
+          <a href="#step-1"><span>01</span>先检查助手使用的终端</a>
+          <a href="#step-2"><span>02</span>把回归写成可复现的 do 文件</a>
+          <a href="#step-3"><span>03</span>给助手一条可以验算的指令</a>
+          <a href="#step-4"><span>04</span>选择助手连接 Stata 的方式</a>
+        </aside>
+        <div class="prose">
+        <h2 id="step-1">先检查助手使用的终端</h2>
+        <p>在 Codex、Claude Code 或 Cursor 中打开一个空项目文件夹。运行命令的机器需要安装已授权的 Stata 17 或更高版本，以及 Python 3.9 或更高版本。如果助手在远程工作区执行命令，它可能无法调用你电脑上的 Stata。请在助手实际使用的终端中运行以下命令。</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-1" aria-label="复制示例 1"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-1">python -m pip install -U stata-cli
+stata-cli --no-daemon detect
+stata-cli --no-daemon run "display 1+1"</code></pre>
+        </div>
+        <p>第二条命令应显示 Stata 安装路径，第三条应输出 <code>2</code>。如果只有你自己的终端能找到命令，请在助手的终端中激活同一个 Python 环境。</p>
+        <h2 id="step-2">把回归写成可复现的 do 文件</h2>
+        <p>车重相同时，燃油经济性与车价有什么关系？把下面的代码保存为 <code>auto-price.do</code>。示例使用 Stata 自带的 1978 年汽车数据，最后三行只打印需要核对的结果。</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-2" aria-label="复制示例 2"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-2">version 17
+sysuse auto, clear
+quietly regress price mpg weight
+display "N = " e(N)
+display "R2 = " %6.4f e(r2)
+display "mpg = " %9.4f _b[mpg]</code></pre>
+        </div>
+        <h2 id="step-3">给助手一条可以验算的指令</h2>
+        <p>可以让助手先读 <a href="https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md">stata-cli 技能说明</a>。安装后也可用 <code>stata-cli --no-daemon skill regression</code> 查看内置回归指南。在项目中试试这段提示词。</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-3" aria-label="复制示例 3"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-3">读取 auto-price.do，保留原文件，不要修改。
+运行 stata-cli --no-daemon --json --compact do auto-price.do
+如果命令失败，报告错误并停止。
+从输出中提取样本量、R² 和 mpg 的回归系数。
+解释系数的单位，并指出模型控制了哪个变量。</code></pre>
+        </div>
+        <p>核对返回的 <code>success</code> 是否为 <code>true</code>，<code>return_code</code> 是否为零。样本包含 74 辆车，R² 为 0.2934。控制车重后，每加仑燃油能多行驶 1 英里的汽车，模型预测价格约低 49.51 美元。仅凭这个回归无法确定因果关系。</p>
+        <h2 id="step-4">选择助手连接 Stata 的方式</h2>
+        <p>有终端权限的助手可以直接调用命令行。Stata MCP 服务器则通过协议向兼容的客户端提供可发现的工具。本例只需要终端权限，<code>--no-daemon</code> 会将这次运行与已有的共享 Stata 会话隔离。</p>
+        <p>Stata 在本机计算，助手仍可能把终端输出发给模型服务商。处理受限数据前，请检查助手权限，并把输出限定为允许分享的汇总结果。</p>
+        </div>
+      </div>
+    </article>
+    <section class="section wrap guides" aria-label="继续阅读">
+      <p class="eyebrow">继续阅读</p>
+      <div class="guide-links">
+        <a href="../../guides/python/">
+          <span class="eyebrow">02</span>
+          <span>用 Python 调用 Stata，读取回归结果</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="../../guides/benchmarks/">
+          <span class="eyebrow">03</span>
+          <span>实测 Stata 连续执行 20 条命令的耗时</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub 上的 ashuiGordon/stata-cli</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="#top" class="to-top">回到顶部 <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

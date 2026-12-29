@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>实测 Stata 连续执行 20 条命令的耗时 | stata-cli</title>
+  <meta name="description" content="对比逐条启动客户端和复用一个 stream 的耗时。了解同一预热会话下 943 毫秒与 149 毫秒的测试条件，并在本机复测。">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/guides/benchmarks/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/guides/benchmarks/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="实测 Stata 连续执行 20 条命令的耗时 | stata-cli">
+  <meta property="og:description" content="对比逐条启动客户端和复用一个 stream 的耗时。了解同一预热会话下 943 毫秒与 149 毫秒的测试条件，并在本机复测。">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/graph.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../../assets/bead.png" type="image/png">
+  <link rel="preload" href="../../../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../../site.css?v=2">
+  <script defer src="../../../site.js?v=2"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "实测 Stata 连续执行 20 条命令的耗时",
+    "description": "对比逐条启动客户端和复用一个 stream 的耗时。了解同一预热会话下 943 毫秒与 149 毫秒的测试条件，并在本机复测。",
+    "url": "https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/",
+    "inLanguage": "zh-Hans",
+    "mainEntityOfPage": "https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "stata-cli",
+      "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+      "url": "https://ashuigordon.github.io/stata-cli/",
+      "@id": "https://ashuigordon.github.io/stata-cli/#source"
+    },
+    "image": "https://ashuigordon.github.io/stata-cli/assets/graph.webp"
+  }
+  </script>
+</head>
+<body class="guide" id="top">
+  <a class="skip" href="#main">跳至正文</a>
+  <header class="mast wrap">
+    <a href="../../" class="wordmark" aria-label="stata-cli 首页">stata-cli<img src="../../../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="../../#quickstart" class="pill">开始使用 <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="打开导航"><span aria-hidden="true" class="icon"></span></button>
+    <nav id="navigation" aria-label="主导航">
+      <a href="../../">概览</a>
+      <a href="../../#guides">教程</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="../../../guides/benchmarks/" hreflang="en" lang="en">English</a>
+    </nav>
+  </header>
+  <main id="main">
+    <article class="wrap">
+      <header class="guide-heading">
+        <div>
+          <p class="eyebrow"><a href="../../#guides">教程</a> / 性能测试</p>
+          <h1>实测 Stata 连续执行 20 条命令的耗时</h1>
+          <p class="dek">对比逐条启动客户端和复用一个 stream 的耗时。了解同一预热会话下 943 毫秒与 149 毫秒的测试条件，并在本机复测。</p>
+        </div>
+        <img width="1122" height="1402" src="../../../assets/graph.webp" alt="">
+      </header>
+      <div class="reading">
+        <aside aria-label="本页目录">
+          <p class="eyebrow">本页内容</p>
+          <a href="#step-1"><span>01</span>时间省在哪里</a>
+          <a href="#step-2"><span>02</span>计时涵盖哪些步骤</a>
+          <a href="#step-3"><span>03</span>用本机 Stata 复测</a>
+          <a href="#step-4"><span>04</span>按任务选择运行方式</a>
+        </aside>
+        <div class="prose">
+        <h2 id="step-1">时间省在哪里</h2>
+        <p>两种方式都连接到同一个已经预热的 Stata 守护进程，每批执行 20 次 <code>display 1+1</code>。使用 <code>run</code> 时，每条命令都要启动一个 Python 客户端。使用 <code>stream</code> 时，一个客户端就能以 JSON Lines 格式发送全部 20 条请求。</p>
+        <table>
+  <caption>stata-cli v0.6.0 五轮测试的总耗时中位数</caption>
+  <thead><tr><th scope="col">调用方式</th><th scope="col">20 条请求</th><th scope="col">平均每条</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">20 次 <code>run</code></th><td>943.16 ms</td><td>47.16 ms</td></tr>
+    <tr><th scope="row">1 次 <code>stream</code></th><td>148.83 ms</td><td>7.44 ms</td></tr>
+  </tbody>
+        </table>
+        <p>复用客户端后，每批节省 794.33 毫秒，总耗时减少约 84%。表中每条请求的平均耗时由整批中位数除以 20 得出。等待第一条回复时，仍需计入客户端启动时间。</p>
+        <h2 id="step-2">计时涵盖哪些步骤</h2>
+        <p><a href="https://github.com/ashuiGordon/stata-cli/blob/v0.6.0/benchmarks/stream.py">基准测试脚本</a>先对两种方式各预热一次，再逐轮交替执行顺序。计时包括客户端启动、本地套接字通信、Stata 执行和 JSON 解析。每轮计时结束后，脚本核对回复条数和各条命令的结果。</p>
+        <p><a href="https://github.com/ashuiGordon/stata-cli/pull/5">原始测试</a>使用 Apple M3 Pro、Python 3.12.14 和 StataNow/MP 19.5。这组测试只保留了中位数汇总。与旧版代码的对比见 <a href="https://github.com/ashuiGordon/stata-cli/releases/tag/v0.6.0">v0.6.0 发布说明</a>。</p>
+        <h2 id="step-3">用本机 Stata 复测</h2>
+        <p>请在 Bash 或 Zsh 下运行，需安装 Git、Python 3.9 及以上版本和已授权的 Stata 17 及以上版本。使用 Stata/SE 或 Stata/BE 时，将 <code>mp</code> 换成 <code>se</code> 或 <code>be</code>。下面的脚本在临时目录中下载源码并创建虚拟环境，退出时只关闭本次测试专用的守护进程。</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-1" aria-label="复制示例 1"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-1">(
+  set -e
+  dir=$(mktemp -d)
+  cd "$dir"
+  git clone --depth 1 --branch v0.6.0 \
+    https://github.com/ashuiGordon/stata-cli.git .
+  python3 -m venv .venv
+  . .venv/bin/activate
+  python -m pip install .
+  session="bench-${dir##*/}"
+  stata-cli --session "$session" --edition mp daemon start
+  trap 'stata-cli --session "$session" daemon stop' EXIT
+  python benchmarks/stream.py --session "$session" \
+    --count 20 --repeats 5
+)</code></pre>
+        </div>
+        <p>确认输出中有 <code>Real Stata daemon</code>。如果调用基准脚本时省略 <code>--session</code>，脚本会使用模拟引擎，只测量客户端开销。</p>
+        <h2 id="step-4">按任务选择运行方式</h2>
+        <p>回归完成后，如果要连续读取估计结果和系数矩阵，可以让一个 <code>stream</code> 客户端处理这些短请求。若想隔离任务，<code>stata-cli --no-daemon stream</code> 会创建独立的 Stata 会话，输入结束后自动退出。这次测试没有计入独立会话的启动时间。大型数据集和长时间回归的主要耗时可能来自计算与数据传输，建议对实际分析流程单独计时。</p>
+        </div>
+      </div>
+    </article>
+    <section class="section wrap guides" aria-label="继续阅读">
+      <p class="eyebrow">继续阅读</p>
+      <div class="guide-links">
+        <a href="../../guides/agents/">
+          <span class="eyebrow">01</span>
+          <span>用 Codex、Claude Code 或 Cursor 运行 Stata</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="../../guides/python/">
+          <span class="eyebrow">02</span>
+          <span>用 Python 调用 Stata，读取回归结果</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub 上的 ashuiGordon/stata-cli</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="#top" class="to-top">回到顶部 <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

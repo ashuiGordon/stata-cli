@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>stata-cli — Stata for AI agents</title>
-  <meta name="description" content="Run Stata locally from Codex, Claude Code, Cursor or a shell. Execute .do files, inspect datasets and stream regression results as JSON with stata-cli.">
+  <title>stata-cli by ashuiGordon — PyStata for AI agents</title>
+  <meta name="description" content="Run Stata locally from your terminal, Codex, Claude Code or Cursor. Install stata-cli from PyPI or npm and stream JSON Lines requests in one Stata session.">
   <meta name="theme-color" content="#000000">
   <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/">
   <link rel="icon" href="./assets/bead.png" type="image/png">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="stata-cli — Stata for AI agents">
+  <meta property="og:title" content="stata-cli by ashuiGordon — PyStata for AI agents">
   <meta property="og:description" content="Run .do files and get structured results from your local Stata session.">
   <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/">
   <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/keycap.jpg">
@@ -17,21 +20,32 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="./assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./site.css">
-  <script src="./site.js" defer></script>
+  <link rel="stylesheet" href="./site.css?v=2">
+  <script src="./site.js?v=2" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
+    "@type": "SoftwareSourceCode",
+    "@id": "https://ashuigordon.github.io/stata-cli/#source",
     "name": "stata-cli",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "macOS, Windows, Linux",
-    "description": "Run Stata commands locally and retrieve structured results from Python-powered command-line sessions.",
     "url": "https://ashuigordon.github.io/stata-cli/",
-    "downloadUrl": "https://pypi.org/project/stata-cli/",
-    "softwareVersion": "0.6.0",
+    "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "sameAs": [
+      "https://github.com/ashuiGordon/stata-cli",
+      "https://pypi.org/project/stata-cli/",
+      "https://www.npmjs.com/package/stata-cli"
+    ],
+    "description": "Run Stata locally with PyStata and stream JSON Lines requests in a persistent session.",
+    "programmingLanguage": "Python",
+    "runtimePlatform": "Python 3.9+ with Stata 17+ and PyStata",
     "license": "https://opensource.org/licenses/MIT",
-    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+    "version": "0.6.0",
+    "image": "https://ashuigordon.github.io/stata-cli/assets/keycap.jpg"
   }
   </script>
 </head>
@@ -47,7 +61,9 @@
       <a href="#top" aria-current="location">Overview</a>
       <a href="#workflow">Workflow</a>
       <a href="#benchmarks">Benchmarks</a>
+      <a href="#guides">Guides</a>
       <a href="https://github.com/ashuiGordon/stata-cli#readme">Docs</a>
+      <a href="./zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a>
     </nav>
   </header>
   <main id="main">
@@ -118,7 +134,7 @@
         <div>
           <h2 id="benchmark-heading" data-reveal>20 requests<br>in 149 ms.</h2>
           <p>Keep one client open with <code>stream</code> to skip repeated Python startup. On this machine, short commands took about a sixth of the time.</p>
-          <a class="text-action" href="https://github.com/ashuiGordon/stata-cli/blob/v0.6.0/benchmarks/stream.py">Benchmark script <span class="icon diagonal" aria-hidden="true"></span></a>
+          <a class="text-action" href="./guides/benchmarks/">Reproduce the benchmark <span class="icon diagonal" aria-hidden="true"></span></a>
         </div>
         <figure class="comparison" data-reveal>
           <figcaption class="eyebrow">Total time for 20 short commands</figcaption>
@@ -135,8 +151,30 @@
       </div>
     </section>
 
+    <section class="section wrap guides" id="guides" aria-labelledby="guides-heading">
+      <p class="eyebrow">03 / Guides</p>
+      <h2 id="guides-heading" data-reveal>Try it yourself.</h2>
+      <div class="guide-links">
+        <a href="./guides/agents/">
+          <span class="eyebrow">01</span>
+          <span>Run Stata with Codex, Claude Code or Cursor</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="./guides/python/">
+          <span class="eyebrow">02</span>
+          <span>Read Stata regression results in Python</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="./guides/benchmarks/">
+          <span class="eyebrow">03</span>
+          <span>Benchmarking 20 Stata commands</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+
     <section class="section wrap faq" id="faq" aria-labelledby="faq-heading">
-      <p class="eyebrow">03 / FAQ</p>
+      <p class="eyebrow">04 / FAQ</p>
       <h2 id="faq-heading" data-reveal>Questions.</h2>
       <details>
         <summary>Do I need Stata?<span class="icon plus" aria-hidden="true"></span></summary>
@@ -161,10 +199,10 @@
     </section>
 
     <section class="start wrap" id="quickstart" aria-labelledby="start-heading">
-      <p class="eyebrow">04 / Quick start</p>
+      <p class="eyebrow">05 / Quick start</p>
       <h2 id="start-heading" data-reveal>Get started.</h2>
       <div class="start-grid">
-        <p>Install the CLI, locate Stata and run your first command. You’ll need Stata 17+ and Python 3.9+.</p>
+        <p>Install stata-cli, locate Stata and run your first command. You’ll need Stata 17+ and Python 3.9+.</p>
         <div class="installer">
           <div class="methods">
             <div role="group" aria-label="Installation method">
@@ -184,7 +222,7 @@ stata-cli run "display 1+1"</code></pre>
   </main>
   <footer class="wrap">
     <div class="foot-links">
-      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">ashuiGordon/stata-cli on GitHub</a>
       <a href="https://pypi.org/project/stata-cli/">PyPI</a>
       <a href="https://www.npmjs.com/package/stata-cli">npm</a>
       <a href="https://github.com/ashuiGordon/stata-cli/releases">Releases</a>

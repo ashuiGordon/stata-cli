@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>用 Python 调用 Stata，读取回归结果 | stata-cli</title>
+  <meta name="description" content="用 Python 标准库和 JSON Lines 在一次 Stata 会话里完成回归，按变量名提取估计系数和统计量。">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/zh/guides/python/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/guides/python/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/guides/python/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/guides/python/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="用 Python 调用 Stata，读取回归结果 | stata-cli">
+  <meta property="og:description" content="用 Python 标准库和 JSON Lines 在一次 Stata 会话里完成回归，按变量名提取估计系数和统计量。">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/zh/guides/python/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/graph.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../../assets/bead.png" type="image/png">
+  <link rel="preload" href="../../../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../../site.css?v=2">
+  <script defer src="../../../site.js?v=2"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "用 Python 调用 Stata，读取回归结果",
+    "description": "用 Python 标准库和 JSON Lines 在一次 Stata 会话里完成回归，按变量名提取估计系数和统计量。",
+    "url": "https://ashuigordon.github.io/stata-cli/zh/guides/python/",
+    "inLanguage": "zh-Hans",
+    "mainEntityOfPage": "https://ashuigordon.github.io/stata-cli/zh/guides/python/",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "stata-cli",
+      "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+      "url": "https://ashuigordon.github.io/stata-cli/",
+      "@id": "https://ashuigordon.github.io/stata-cli/#source"
+    },
+    "image": "https://ashuigordon.github.io/stata-cli/assets/graph.webp"
+  }
+  </script>
+</head>
+<body class="guide" id="top">
+  <a class="skip" href="#main">跳至正文</a>
+  <header class="mast wrap">
+    <a href="../../" class="wordmark" aria-label="stata-cli 首页">stata-cli<img src="../../../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="../../#quickstart" class="pill">开始使用 <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="打开导航"><span aria-hidden="true" class="icon"></span></button>
+    <nav id="navigation" aria-label="主导航">
+      <a href="../../">概览</a>
+      <a href="../../#guides">教程</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="../../../guides/python/" hreflang="en" lang="en">English</a>
+    </nav>
+  </header>
+  <main id="main">
+    <article class="wrap">
+      <header class="guide-heading">
+        <div>
+          <p class="eyebrow"><a href="../../#guides">教程</a> / Python 调用</p>
+          <h1>用 Python 调用 Stata，读取回归结果</h1>
+          <p class="dek">用 Python 标准库和 JSON Lines 在一次 Stata 会话里完成回归，按变量名提取估计系数和统计量。</p>
+        </div>
+        <img width="1122" height="1402" src="../../../assets/graph.webp" alt="">
+      </header>
+      <div class="reading">
+        <aside aria-label="本页目录">
+          <p class="eyebrow">本页内容</p>
+          <a href="#step-1"><span>01</span>准备 Python 环境</a>
+          <a href="#step-2"><span>02</span>一次回归，分两步取回估计结果</a>
+          <a href="#step-3"><span>03</span>换成自己的实证分析</a>
+        </aside>
+        <div class="prose">
+        <h2 id="step-1">准备 Python 环境</h2>
+        <p>请在同一台机器上安装 Python 3.9 或更高版本，以及已授权的 Stata 17 或更高版本。在当前 Python 环境中安装 <a href="https://pypi.org/project/stata-cli/">stata-cli</a>。从 0.6.0 版起，命令行支持 <code>stream</code>。下面的脚本只用到 Python 标准库，命令行会加载 Stata 自带的 PyStata。</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-1" aria-label="复制示例 1"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-1">python -m pip install -U "stata-cli&gt;=0.6.0"
+stata-cli --no-daemon detect</code></pre>
+        </div>
+        <p>第二条命令应输出 Stata 安装路径。如果随后 Python 报错 <code>FileNotFoundError</code>，提示找不到 <code>stata-cli</code>，请回到已激活该环境的终端运行脚本。</p>
+        <h2 id="step-2">一次回归，分两步取回估计结果</h2>
+        <p>将以下脚本保存为 <code>auto_price.py</code>。第一条请求用 Stata 自带的汽车数据拟合模型，第二条读取估计统计量，第三条读取系数向量。三条请求共用一个独立的 Stata 会话。如果分别启动三个带 <code>--no-daemon</code> 的进程，第一次调用结束后就会丢失估计结果。</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-2" aria-label="复制示例 2"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-2">import json
+import subprocess
+
+requests = [
+    {"cmd": "run", "code": "sysuse auto, clear\nregress price mpg weight"},
+    {"cmd": "return", "type": "e"},
+    {"cmd": "matrix", "name": "e(b)"},
+]
+batch = "".join(json.dumps(item) + "\n" for item in requests)
+proc = subprocess.run(
+    ["stata-cli", "--no-daemon", "stream"],
+    input=batch, capture_output=True, text=True, timeout=60,
+)
+replies = [json.loads(line) for line in proc.stdout.splitlines()]
+for reply in replies:
+    if not reply["success"]:
+        raise RuntimeError(reply.get("error") or reply)
+if proc.returncode or len(replies) != len(requests):
+    raise RuntimeError(proc.stderr or "Incomplete Stata response")
+
+stats = replies[1]["results"]
+matrix = replies[2]
+coef = dict(zip(matrix["col_names"], matrix["data"][0]))
+print(f"N = {int(stats['N'])}, R2 = {stats['r2']:.4f}")
+print(f"mpg = {coef['mpg']:.4f}, weight = {coef['weight']:.4f}")</code></pre>
+        </div>
+        <p>运行 <code>python auto_price.py</code>，应看到 <code>N = 74, R2 = 0.2934</code> 和 <code>mpg = -49.5122, weight = 1.7466</code>。将矩阵的列名和第一行的值配对后，即使调整自变量的顺序，也可以按变量名准确读取系数。</p>
+        <h2 id="step-3">换成自己的实证分析</h2>
+        <p>JSON Lines 每行只放一个 JSON 对象。<code>json.dumps</code> 会把第一条请求中两行 Stata 命令之间的换行符转义。每个对象后另加的换行符用于分隔请求。命令行按顺序返回结果，输入结束时关闭本次独立会话。Python 的 <code>subprocess.run</code> 会收齐输出后再返回。</p>
+        <p>如果已有 do 文件，请将第一条请求替换为 <code>{"cmd": "do", "path": "analysis.do"}</code>。确保目标模型是文件中最后一个估计命令，因为新模型会覆盖 <code>e()</code> 中的结果。随后将脚本中的系数名改成你的变量名。</p>
+        </div>
+      </div>
+    </article>
+    <section class="section wrap guides" aria-label="继续阅读">
+      <p class="eyebrow">继续阅读</p>
+      <div class="guide-links">
+        <a href="../../guides/agents/">
+          <span class="eyebrow">01</span>
+          <span>用 Codex、Claude Code 或 Cursor 运行 Stata</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="../../guides/benchmarks/">
+          <span class="eyebrow">03</span>
+          <span>实测 Stata 连续执行 20 条命令的耗时</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub 上的 ashuiGordon/stata-cli</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="#top" class="to-top">回到顶部 <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmarking 20 Stata commands | stata-cli</title>
+  <meta name="description" content="Compare 20 separate clients with a single JSON Lines stream. See how the two modes took 943 ms and 149 ms on the same warm Stata daemon.">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/guides/benchmarks/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/guides/benchmarks/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/guides/benchmarks/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/guides/benchmarks/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Benchmarking 20 Stata commands | stata-cli">
+  <meta property="og:description" content="Compare 20 separate clients with a single JSON Lines stream. See how the two modes took 943 ms and 149 ms on the same warm Stata daemon.">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/guides/benchmarks/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/graph.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/bead.png" type="image/png">
+  <link rel="preload" href="../../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../site.css?v=2">
+  <script defer src="../../site.js?v=2"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Benchmarking 20 Stata commands",
+    "description": "Compare 20 separate clients with a single JSON Lines stream. See how the two modes took 943 ms and 149 ms on the same warm Stata daemon.",
+    "url": "https://ashuigordon.github.io/stata-cli/guides/benchmarks/",
+    "inLanguage": "en",
+    "mainEntityOfPage": "https://ashuigordon.github.io/stata-cli/guides/benchmarks/",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "stata-cli",
+      "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+      "url": "https://ashuigordon.github.io/stata-cli/",
+      "@id": "https://ashuigordon.github.io/stata-cli/#source"
+    },
+    "image": "https://ashuigordon.github.io/stata-cli/assets/graph.webp"
+  }
+  </script>
+</head>
+<body class="guide" id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast wrap">
+    <a href="../../" class="wordmark" aria-label="stata-cli home">stata-cli<img src="../../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="../../#quickstart" class="pill">Get started <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Open navigation"><span aria-hidden="true" class="icon"></span></button>
+    <nav id="navigation" aria-label="Main">
+      <a href="../../">Overview</a>
+      <a href="../../#guides">Guides</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="../../zh/guides/benchmarks/" hreflang="zh-Hans" lang="zh-Hans">中文</a>
+    </nav>
+  </header>
+  <main id="main">
+    <article class="wrap">
+      <header class="guide-heading">
+        <div>
+          <p class="eyebrow"><a href="../../#guides">Guides</a> / Performance</p>
+          <h1>Benchmarking 20 Stata commands</h1>
+          <p class="dek">Compare 20 separate clients with a single JSON Lines stream. See how the two modes took 943 ms and 149 ms on the same warm Stata daemon.</p>
+        </div>
+        <img width="1122" height="1402" src="../../assets/graph.webp" alt="">
+      </header>
+      <div class="reading">
+        <aside aria-label="Sections">
+          <p class="eyebrow">On this page</p>
+          <a href="#step-1"><span>01</span>Where the time went</a>
+          <a href="#step-2"><span>02</span>What the benchmark measures</a>
+          <a href="#step-3"><span>03</span>Repeat the test with local Stata</a>
+          <a href="#step-4"><span>04</span>Choose a mode for your workload</a>
+        </aside>
+        <div class="prose">
+        <h2 id="step-1">Where the time went</h2>
+        <p>Both modes used the same warm Stata daemon. Each batch evaluated <code>display 1+1</code> 20 times. The <code>run</code> version started a new Python client for each command. The <code>stream</code> version sent all 20 requests through one client as JSON Lines.</p>
+        <table>
+  <caption>Median wall time over five rounds, stata-cli v0.6.0</caption>
+  <thead><tr><th scope="col">Client mode</th><th scope="col">20 requests</th><th scope="col">Per request</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">20 × <code>run</code></th><td>943.16 ms</td><td>47.16 ms</td></tr>
+    <tr><th scope="row">1 × <code>stream</code></th><td>148.83 ms</td><td>7.44 ms</td></tr>
+  </tbody>
+        </table>
+        <p>Reusing the client saved 794.33 ms per batch, a reduction of about 84%. Dividing the batch median by 20 gives the per-request figures. A caller waiting for the first reply still pays the client startup cost.</p>
+        <h2 id="step-2">What the benchmark measures</h2>
+        <p>The <a href="https://github.com/ashuiGordon/stata-cli/blob/v0.6.0/benchmarks/stream.py">benchmark script</a> warms up each mode once, then alternates which mode goes first. The timer includes client startup, socket I/O, Stata execution and JSON parsing. The script checks the number of replies and the result of each command after timing.</p>
+        <p>The <a href="https://github.com/ashuiGordon/stata-cli/pull/5">original measurements</a> used an Apple M3 Pro, Python 3.12.14 and StataNow/MP 19.5. The recorded figures are medians across five rounds. See the <a href="https://github.com/ashuiGordon/stata-cli/releases/tag/v0.6.0">v0.6.0 release notes</a> for the comparison with earlier code.</p>
+        <h2 id="step-3">Repeat the test with local Stata</h2>
+        <p>Use Bash or Zsh with Git, Python 3.9+ and a licensed installation of Stata 17+. For Stata/SE or Stata/BE, replace <code>mp</code> with <code>se</code> or <code>be</code>. This example creates a temporary checkout and a virtual environment. It stops only the dedicated benchmark daemon on exit.</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-1" aria-label="Copy example 1"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-1">(
+  set -e
+  dir=$(mktemp -d)
+  cd "$dir"
+  git clone --depth 1 --branch v0.6.0 \
+    https://github.com/ashuiGordon/stata-cli.git .
+  python3 -m venv .venv
+  . .venv/bin/activate
+  python -m pip install .
+  session="bench-${dir##*/}"
+  stata-cli --session "$session" --edition mp daemon start
+  trap 'stata-cli --session "$session" daemon stop' EXIT
+  python benchmarks/stream.py --session "$session" \
+    --count 20 --repeats 5
+)</code></pre>
+        </div>
+        <p>Look for <code>Real Stata daemon</code> in the output. Omitting <code>--session</code> from the benchmark runs a stub engine that measures client overhead alone.</p>
+        <h2 id="step-4">Choose a mode for your workload</h2>
+        <p>Use <code>stream</code> for a sequence of small requests, such as reading estimates and coefficients after a regression. For an isolated job, <code>stata-cli --no-daemon stream</code> initializes a private Stata session that ends when input closes. That startup falls outside these timings. For large datasets or long regressions, time your entire workflow because computation and data transfer may dominate.</p>
+        </div>
+      </div>
+    </article>
+    <section class="section wrap guides" aria-label="More guides">
+      <p class="eyebrow">More guides</p>
+      <div class="guide-links">
+        <a href="../../guides/agents/">
+          <span class="eyebrow">01</span>
+          <span>Run Stata with Codex, Claude Code or Cursor</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="../../guides/python/">
+          <span class="eyebrow">02</span>
+          <span>Read Stata regression results in Python</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">ashuiGordon/stata-cli on GitHub</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="#top" class="to-top">Back to top <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

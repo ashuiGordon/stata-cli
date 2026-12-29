@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run Stata with Codex, Claude Code or Cursor | stata-cli</title>
+  <meta name="description" content="Give an AI agent a Stata do-file, run it in a private session and check the sample size, R² and coefficient against the built-in auto data.">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/guides/agents/">
+  <link rel="alternate" hreflang="en" href="https://ashuigordon.github.io/stata-cli/guides/agents/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://ashuigordon.github.io/stata-cli/zh/guides/agents/">
+  <link rel="alternate" hreflang="x-default" href="https://ashuigordon.github.io/stata-cli/guides/agents/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Run Stata with Codex, Claude Code or Cursor | stata-cli">
+  <meta property="og:description" content="Give an AI agent a Stata do-file, run it in a private session and check the sample size, R² and coefficient against the built-in auto data.">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/guides/agents/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/keycap.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/bead.png" type="image/png">
+  <link rel="preload" href="../../assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../site.css?v=2">
+  <script defer src="../../site.js?v=2"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Run Stata with Codex, Claude Code or Cursor",
+    "description": "Give an AI agent a Stata do-file, run it in a private session and check the sample size, R² and coefficient against the built-in auto data.",
+    "url": "https://ashuigordon.github.io/stata-cli/guides/agents/",
+    "inLanguage": "en",
+    "mainEntityOfPage": "https://ashuigordon.github.io/stata-cli/guides/agents/",
+    "author": {
+      "@type": "Person",
+      "name": "ashuiGordon",
+      "url": "https://github.com/ashuiGordon"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "stata-cli",
+      "codeRepository": "https://github.com/ashuiGordon/stata-cli",
+      "url": "https://ashuigordon.github.io/stata-cli/",
+      "@id": "https://ashuigordon.github.io/stata-cli/#source"
+    },
+    "image": "https://ashuigordon.github.io/stata-cli/assets/keycap.webp"
+  }
+  </script>
+</head>
+<body class="guide" id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast wrap">
+    <a href="../../" class="wordmark" aria-label="stata-cli home">stata-cli<img src="../../assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="../../#quickstart" class="pill">Get started <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Open navigation"><span aria-hidden="true" class="icon"></span></button>
+    <nav id="navigation" aria-label="Main">
+      <a href="../../">Overview</a>
+      <a href="../../#guides">Guides</a>
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="../../zh/guides/agents/" hreflang="zh-Hans" lang="zh-Hans">中文</a>
+    </nav>
+  </header>
+  <main id="main">
+    <article class="wrap">
+      <header class="guide-heading">
+        <div>
+          <p class="eyebrow"><a href="../../#guides">Guides</a> / AI agents</p>
+          <h1>Run Stata with Codex, Claude Code or Cursor</h1>
+          <p class="dek">Give an AI agent a Stata do-file, run it in a private session and check the sample size, R² and coefficient against the built-in auto data.</p>
+        </div>
+        <img width="1254" height="1254" src="../../assets/keycap.webp" alt="">
+      </header>
+      <div class="reading">
+        <aside aria-label="Sections">
+          <p class="eyebrow">On this page</p>
+          <a href="#step-1"><span>01</span>Check the agent’s terminal</a>
+          <a href="#step-2"><span>02</span>Save a reproducible do-file</a>
+          <a href="#step-3"><span>03</span>Give the agent a checkable task</a>
+          <a href="#step-4"><span>04</span>Choose how the agent connects</a>
+        </aside>
+        <div class="prose">
+        <h2 id="step-1">Check the agent’s terminal</h2>
+        <p>Open an empty project folder in Codex, Claude Code or Cursor. Use a local shell with access to a licensed copy of Stata 17 or later and Python 3.9 or later. If your agent runs in a remote workspace, check where its commands actually run. A remote shell may have no access to the Stata installation on your laptop.</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-1" aria-label="Copy example 1"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-1">python -m pip install -U stata-cli
+stata-cli --no-daemon detect
+stata-cli --no-daemon run "display 1+1"</code></pre>
+        </div>
+        <p>The second command should print the installation path. The last should print <code>2</code>. If only your own terminal finds the CLI, activate the same Python environment in the agent’s shell.</p>
+        <h2 id="step-2">Save a reproducible do-file</h2>
+        <p>How does price vary with fuel economy among cars of similar weight? Save this example as <code>auto-price.do</code>. It uses Stata’s built-in 1978 automobile data. The three display commands keep the output short enough to check by hand.</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-2" aria-label="Copy example 2"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-2">version 17
+sysuse auto, clear
+quietly regress price mpg weight
+display "N = " e(N)
+display "R2 = " %6.4f e(r2)
+display "mpg = " %9.4f _b[mpg]</code></pre>
+        </div>
+        <h2 id="step-3">Give the agent a checkable task</h2>
+        <p>Point the agent to the <a href="https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md">stata-cli skill guide</a>. The installed CLI also includes targeted help via <code>stata-cli --no-daemon skill regression</code>. Try this prompt in your project folder.</p>
+        <div class="snippet">
+          <button class="snippet-copy" type="button" data-copy="code-3" aria-label="Copy example 3"><span class="icon copy" aria-hidden="true"></span></button>
+          <pre tabindex="0"><code id="code-3">Read auto-price.do and leave it unchanged.
+Run stata-cli --no-daemon --json --compact do auto-price.do
+If the command fails, report the error and stop.
+Read N, R2 and the mpg coefficient from the output.
+Explain the units and identify the control variable.</code></pre>
+        </div>
+        <p>Check for <code>success</code> set to <code>true</code> and <code>return_code</code> equal to zero. The sample has 74 cars and R² is 0.2934. Holding weight constant, one additional mile per gallon is associated with a fitted price about $49.51 lower. This regression alone cannot establish causality.</p>
+        <h2 id="step-4">Choose how the agent connects</h2>
+        <p>With shell access, the agent calls the CLI directly. A Stata MCP server exposes tools through a protocol that an MCP client can discover. This example needs only the shell. The <code>--no-daemon</code> flag keeps the run separate from any shared Stata session.</p>
+        <p>Stata runs locally, but an agent may send terminal output to its model provider. Before using restricted data, review the agent’s permissions and limit the output to approved summaries.</p>
+        </div>
+      </div>
+    </article>
+    <section class="section wrap guides" aria-label="More guides">
+      <p class="eyebrow">More guides</p>
+      <div class="guide-links">
+        <a href="../../guides/python/">
+          <span class="eyebrow">02</span>
+          <span>Read Stata regression results in Python</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+        <a href="../../guides/benchmarks/">
+          <span class="eyebrow">03</span>
+          <span>Benchmarking 20 Stata commands</span>
+          <span class="icon diagonal" aria-hidden="true"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">ashuiGordon/stata-cli on GitHub</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="#top" class="to-top">Back to top <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
+</body>
+</html>

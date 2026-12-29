@@ -22,7 +22,7 @@
 
 ## Why stata-cli?
 
-- **Agent-Native Design** — Structured JSON output, exit codes, and a [SKILL.md](https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md) definition out of the box — AI Agents can operate Stata with zero extra setup
+- **Agent integration** — Structured JSON, exit codes and automatic [skill registration](#codex-and-claude-code) for detected Codex and Claude Code installations.
 - **Fast repeated calls** — Keep Stata running with a daemon or send multiple requests through one `stream` process.
 - **Full Coverage** — Run code, execute `.do` files, view data, browse help, export graphs, interrupt execution — everything you need from one binary
 - **AI-Friendly & Optimized** — Compact output mode, token limit management, structured JSON responses, and graph auto-naming — designed for Agent tool-use
@@ -47,7 +47,7 @@
 | **Daemon Mode** | Persistent background process for sub-second execution; parallel sessions via `--session` |
 | **Output Control** | Compact mode, JSON output, token limit management, log file output |
 | **Interruption** | Send break signal to stop long-running commands |
-| **Skill Library** | Built-in Stata reference with 57 topics: syntax, econometrics, causal inference, packages |
+| **Skill Library** | Built-in Stata reference with 61 topics: syntax, econometrics, causal inference, packages |
 
 ## Installation & Quick Start
 
@@ -78,7 +78,7 @@ npx stata-cli run "display 1+1"
 npm install -g stata-cli
 ```
 
-The npm package is a thin wrapper that delegates to `uvx`, `pipx`, or `python3`.
+The npm launcher uses `uvx`, `pipx` or a local Python 3.9+ interpreter with Click 8+.
 
 **Option 3 — From source:**
 
@@ -101,6 +101,21 @@ stata-cli run "display 1+1"
 stata-cli daemon start
 stata-cli run "sysuse auto, clear"    # Reuse the running session
 ```
+
+### Codex and Claude Code
+
+Global `npm install -g stata-cli` registers the skill when install scripts are enabled and Python is available. For pip, npx or a skipped install script, the first CLI invocation, such as `stata-cli detect`, handles registration. Automatic registration targets detected clients only. Installing a local npm dependency leaves user settings untouched.
+
+```bash
+stata-cli skill status                   # read-only check
+stata-cli skill install                  # explicitly install for both clients
+stata-cli skill install --agent codex    # only Codex
+stata-cli skill uninstall --agent claude # remove and pause Claude registration
+```
+
+Default paths are `~/.agents/skills/stata-cli/SKILL.md` and `~/.claude/skills/stata-cli/SKILL.md`. The installer respects `CLAUDE_CONFIG_DIR` and existing legacy Codex paths. It preserves edited files, unrelated skills and symlinks. Set `STATA_CLI_AUTO_SKILL=0` before installation and use to disable automatic registration. Run `stata-cli skill uninstall` before removing the CLI to remove both managed copies. Use `skill install` to re-enable them.
+
+In a fresh session, try `$stata-cli` in Codex or `/stata-cli` in Claude Code. Make sure your agent can find the CLI on PATH, especially when using a virtual environment.
 
 ## Quick Start (AI Agent)
 
@@ -269,13 +284,17 @@ Shows all Stata frames and the current working frame.
 
 ```bash
 stata-cli skill                # overview: gotchas, patterns, topic routing table
-stata-cli skill --list         # list all 57 topics with descriptions
+stata-cli skill --list         # list all 61 topics with descriptions
+stata-cli skill sample-audit   # merges, attrition and e(sample)
+stata-cli skill robustness     # compare models on the same rows
+stata-cli skill replication    # verify N, coefficient and standard error
+stata-cli skill power          # sample size, power and minimum detectable effect
 stata-cli skill regression     # linear regression reference
 stata-cli skill did            # modern DiD packages (csdid, did_multiplegt)
 stata-cli skill reghdfe        # reghdfe package guide
 ```
 
-Built-in reference library covering data management, econometrics, causal inference, graphics, Mata programming, and 20+ community packages. Aliases supported (e.g. `did` for `difference-in-differences`, `panel` for `panel-data`).
+Use `diff-in-diff` for the research design and `did` for community estimators. The catalog includes 20 community package guides.
 
 ## Stream
 

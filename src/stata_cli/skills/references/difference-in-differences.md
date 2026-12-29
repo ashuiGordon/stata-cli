@@ -24,9 +24,10 @@
 In the absence of treatment, treated and control groups would have followed parallel trends. Cannot be directly tested but can be assessed with pre-treatment data.
 
 ```stata
-* Visual inspection of pre-treatment trends
+* Common-date example. treated indicates group membership in every year.
+local policy_year = 2010
 preserve
-keep if year < treatment_year
+keep if year < `policy_year'
 collapse (mean) outcome, by(treated year)
 twoway (line outcome year if treated == 0) ///
        (line outcome year if treated == 1), ///
@@ -34,8 +35,8 @@ twoway (line outcome year if treated == 0) ///
 restore
 
 * Formal test with leads
-regress outcome i.treated##ib(last).pre_period_year i.year, cluster(state)
-test 1.treated#1.pre_period_year 1.treated#2.pre_period_year
+regress outcome i.treated##ib(last).year if year < `policy_year', vce(cluster state)
+testparm i.treated#i.year
 ```
 
 #### 2. No Anticipation
@@ -46,8 +47,8 @@ Time-varying shocks affect treated and control groups similarly.
 
 ```stata
 * Check for differential time trends
-regress outcome i.treated##c.year i.year, cluster(state)
-test 1.treated#c.year  // Should be insignificant
+regress outcome i.treated##c.year if year < `policy_year', vce(cluster state)
+test 1.treated#c.year  // Nonrejection does not establish parallel trends
 ```
 
 ---
@@ -95,8 +96,8 @@ TWFE extends DiD to multiple periods and/or multiple treatment groups.
 ```stata
 xtset unit_id year
 
-* TWFE regression with xtreg
-xtreg outcome post_treatment, fe vce(cluster unit_id)
+* post_treatment is current exposure. fe absorbs unit effects, i.year adds time effects.
+xtreg outcome post_treatment i.year, fe vce(cluster unit_id)
 
 * Equivalent using reghdfe (faster for large datasets)
 ssc install reghdfe
@@ -126,9 +127,12 @@ reghdfe outcome post_treatment, ///
 ### Basic Event Study
 
 ```stata
-* Create relative time variable
-generate rel_time = year - treatment_year
-replace rel_time = -999 if missing(treatment_year)  // Never treated
+* treatment_year = first adoption date, 0 for verified never-treated controls.
+* Resolve unknown dates first. Each example assumes a fresh dataset.
+assert !missing(treatment_year, year)
+generate rel_time = year - treatment_year if treatment_year > 0
+* Use a window containing all treated observations, or bin the tails as below.
+assert inrange(rel_time, -5, 5) if treatment_year > 0
 
 * Create event time dummies (omit -1 as base period)
 * GOTCHA: Variable names cannot contain hyphens, so never embed a negative
@@ -163,52 +167,41 @@ restore
 
 ### Event Study with Uniform Treatment Timing
 
-When all treated units receive treatment at the same time (no staggered adoption), pure event-time dummies like `gen lead5 = (rel_time == -5)` are **collinear with year fixed effects** because every treated unit has the same mapping from calendar year to relative time. The regression will either drop coefficients or produce meaningless estimates.
-
-The fix is to interact event-time indicators with a treatment group indicator. This gives variation within each calendar year (treated vs. control) that year FEs do not absorb.
+If the event clock equals calendar year minus a single policy date for **everyone**, its indicators are collinear with year fixed effects. Interact them with group membership. If controls already have zero for every lead and lag, the indicators above already encode this interaction.
 
 ```stata
-* ----- WRONG: pure event-time dummies with uniform timing -----
-* These are perfectly collinear with year FEs when all treated units
-* share the same treatment_year (e.g., treatment_year == 2010 for all).
-gen lead5 = (rel_time == -5)
-gen lead4 = (rel_time == -4)
-* ...
-reghdfe outcome lead5 lead4 lead3 lead2 lag0 lag1 lag2, ///
-    absorb(unit_id year) vce(cluster unit_id)
-* Result: coefficients dropped or estimates are nonsensical
+* Example policy in 2010. Use 2009 as the reference for both specifications.
+generate byte ever_treated = treatment_year == 2010
+assert inlist(treatment_year, 0, 2010)
+assert inrange(year, 2005, 2015)
 
-* ----- RIGHT: interact event-time with treatment group -----
-* Option A: Manual interaction dummies
-gen treated = !missing(treatment_year)
+* Option A. Interact the common event clock with treatment-group membership.
+generate rel_time = year - 2010
 forvalues k = 5(-1)2 {
-    gen lead`k' = treated * (rel_time == -`k')
+    gen lead`k' = ever_treated * (rel_time == -`k')
 }
 forvalues k = 0/5 {
-    gen lag`k' = treated * (rel_time == `k')
+    gen lag`k' = ever_treated * (rel_time == `k')
 }
 reghdfe outcome lead5-lead2 lag0-lag5, ///
     absorb(unit_id year) vce(cluster unit_id)
+testparm lead*
 
-* Option B: Factor variable notation (concise)
-gen treated = !missing(treatment_year)
-reghdfe outcome ib(-1).rel_time#1.treated, ///
+* Option B. Use calendar years because factor levels must be nonnegative.
+reghdfe outcome ib2009.year##i.ever_treated, ///
     absorb(unit_id year) vce(cluster unit_id)
-
-* Pre-trend test (works with either approach)
-testparm lead*           // Option A
-testparm *b(-1).rel_time#1.treated, equal  // Option B: test pre-period interactions
+testparm 2005.year#1.ever_treated 2006.year#1.ever_treated ///
+    2007.year#1.ever_treated 2008.year#1.ever_treated
 ```
 
-**Why pure dummies work in staggered designs:** When treatment timing varies across units, `rel_time == -5` maps to *different* calendar years for different cohorts, so the event-time dummies are not collinear with year FEs. Never-treated units typically have `rel_time` set to a sentinel value like -999, further breaking the collinearity.
+For staggered timing, a TWFE event study can mix effects across cohorts and periods. Consider a cohort-aware estimator below.
 
 ### Event Study with Binned Endpoints
 
 ```stata
-* Bin distant periods to reduce noise
-generate rel_time_binned = rel_time
-replace rel_time_binned = -5 if rel_time < -5 & rel_time != -999
-replace rel_time_binned = 5 if rel_time > 5
+* Pool treated tails while leaving never-treated controls at zero in all dummies
+generate rel_time = year - treatment_year if treatment_year > 0
+generate rel_time_binned = max(-5, min(rel_time, 5)) if !missing(rel_time)
 
 * Same lead/lag naming to avoid hyphens in variable names
 forvalues k = 5(-1)2 {
@@ -226,7 +219,7 @@ reghdfe outcome lead* lag*, absorb(unit_id year) vce(cluster unit_id)
 ssc install csdid
 ssc install drdid
 
-* Callaway and Sant'Anna (2021)
+* Callaway and Sant'Anna (2021). Code never-treated as 0 in gvar().
 csdid outcome x1 x2, ivar(unit_id) time(year) gvar(treatment_year) ///
     method(dripw) notyet
 
@@ -245,6 +238,7 @@ estat pretrend
 ### Visual Inspection
 
 ```stata
+local treatment_year = 2010  // Common adoption year
 preserve
 collapse (mean) outcome, by(treated year)
 twoway (connected outcome year if treated == 0, msymbol(circle)) ///
@@ -266,11 +260,13 @@ test lead5 lead4 lead3 lead2
 ### Placebo Tests
 
 ```stata
-* Assign fake treatment earlier, use only pre-treatment data
-generate placebo_treatment = (year >= treatment_year - 3) if year < treatment_year
-keep if year < treatment_year
+* Common adoption date. Keep both groups during the pre-treatment period.
+local policy_year = 2010
+preserve
+keep if year < `policy_year'
+generate placebo_treatment = treated * (year >= `policy_year' - 3)
 reghdfe outcome placebo_treatment, absorb(unit_id year) vce(cluster unit_id)
-* Should find no significant effect
+restore
 ```
 
 ---
@@ -279,20 +275,21 @@ reghdfe outcome placebo_treatment, absorb(unit_id year) vce(cluster unit_id)
 
 ### The Problem with TWFE
 
-Standard TWFE with staggered adoption uses already-treated units as controls ("forbidden comparisons"), can have negative weights, and is biased under heterogeneous treatment effects.
+Standard TWFE with staggered adoption uses already-treated units as controls ("forbidden comparisons"), and can put negative implicit weights on some treatment effects. Heterogeneity can then bias estimates of the target ATT.
 
 ### Goodman-Bacon Decomposition
 
 ```stata
 ssc install bacondecomp
 
-bacondecomp outcome, ddetail
-bacondecomp outcome, stub(bacon_)
-scatter bacon_estimate bacon_weight, ///
-    xlabel(0(0.1)0.5) ylabel(-2(1)2) xline(0) yline(0)
+* Balanced panel with binary absorbing exposure
+xtset unit_id year
+bacondecomp outcome post_treatment, ddetail
 ```
 
 ### Callaway and Sant'Anna (2021) Estimator
+
+[SSC csdid](https://github.com/friosavila/stpackages/blob/main/csdid/csdid.sthlp) expects the first treatment period in `gvar()`, with **0** for verified never-treated units. Missing dates are excluded. Default controls are never-treated units if available. `notyet` adds units still awaiting treatment and is automatic if no never-treated units exist. `long2` changes the base for pre-treatment contrasts, independently of control selection.
 
 ```stata
 ssc install csdid
@@ -311,9 +308,11 @@ estat event, window(-5 5) estore(event_results)  // Event study
 csdid outcome x1 x2, ivar(unit_id) time(year) gvar(treatment_year) ///
     method(dripw) notyet
 
-* Use never-treated as control instead of not-yet-treated
-csdid outcome, ivar(unit_id) time(year) gvar(treatment_year) ///
-    method(dripw) long2
+* Compare against never-treated controls, keeping the same covariates
+quietly count if treatment_year == 0 & !missing(outcome, x1, x2, unit_id, year)
+assert r(N) > 0
+csdid outcome x1 x2, ivar(unit_id) time(year) gvar(treatment_year) ///
+    method(dripw)
 ```
 
 ### Sun and Abraham (2021) Estimator
@@ -321,12 +320,15 @@ csdid outcome, ivar(unit_id) time(year) gvar(treatment_year) ///
 ```stata
 ssc install eventstudyinteract
 
-eventstudyinteract outcome treat_*, ///
-    cohort(treatment_year) control_cohort(never_treated) ///
+* Use the lead/lag dummies above, zero for controls. Omit period -1.
+generate byte never_treated = treatment_year == 0
+generate first_treatment = treatment_year if treatment_year > 0
+eventstudyinteract outcome lead* lag*, ///
+    cohort(first_treatment) control_cohort(never_treated) ///
     absorb(unit_id year) vce(cluster unit_id)
 
-event_plot, default_look graph_opt(xtitle("Periods to Treatment") ///
-    ytitle("Average Effect") xlabel(-5(1)5))
+event_plot e(b_iw)#e(V_iw), stub_lag(lag#) stub_lead(lead#) default_look ///
+    graph_opt(xtitle("Periods to Treatment") ytitle("Average Effect") xlabel(-5(1)5))
 ```
 
 ### de Chaisemartin and D'Haultfoeuille (2020)
@@ -334,17 +336,16 @@ event_plot, default_look graph_opt(xtitle("Periods to Treatment") ///
 ```stata
 ssc install did_multiplegt
 
-did_multiplegt outcome unit_id year treatment, ///
+did_multiplegt (old) outcome unit_id year treatment, ///
     robust_dynamic dynamic(5) placebo(3) breps(100) cluster(unit_id)
 
 * With controls
-did_multiplegt outcome unit_id year treatment, ///
+did_multiplegt (old) outcome unit_id year treatment, ///
     controls(x1 x2) robust_dynamic dynamic(5) breps(100) cluster(unit_id)
 
 * Results: Placebo_X (pre-treatment, should be 0), Effect (at treatment),
 *          Dynamic_X (X periods after treatment)
-matrix list e(effect)
-matrix list e(N_effect)
+ereturn list
 ```
 
 ### Imputation Methods
@@ -352,12 +353,12 @@ matrix list e(N_effect)
 ```stata
 ssc install did_imputation
 
-* Borusyak, Jaravel, Spiess (2021)
-did_imputation outcome unit_id year treatment_year, ///
-    autosample minn(0)
+* Borusyak, Jaravel, Spiess. Use missing dates for never-treated controls.
+generate first_treatment = treatment_year if treatment_year > 0
+did_imputation outcome unit_id year first_treatment, autosample
 
 * Event study version
-did_imputation outcome unit_id year treatment_year, ///
+did_imputation outcome unit_id year first_treatment, ///
     horizons(0/5) pretrend(5)
 event_plot, default_look
 ```
@@ -369,11 +370,11 @@ event_plot, default_look
 ### Heterogeneity by Subgroup
 
 ```stata
-did_multiplegt outcome unit_id year treatment if subgroup == 1, ///
+did_multiplegt (old) outcome unit_id year treatment if subgroup == 1, ///
     robust_dynamic dynamic(5) breps(100) cluster(unit_id)
 estimates store subgroup1
 
-did_multiplegt outcome unit_id year treatment if subgroup == 2, ///
+did_multiplegt (old) outcome unit_id year treatment if subgroup == 2, ///
     robust_dynamic dynamic(5) breps(100) cluster(unit_id)
 estimates store subgroup2
 
@@ -549,8 +550,9 @@ ols_spatial_HAC outcome post_treatment x1 x2, ///
 
 **1. Negative Weights in TWFE**
 ```stata
-* Check with Bacon decomposition, then use robust estimators
-bacondecomp outcome
+* Inspect comparisons with already-treated controls in a balanced panel
+xtset unit_id year
+bacondecomp outcome post_treatment, ddetail
 csdid outcome, ivar(unit_id) time(year) gvar(treatment_year)
 ```
 
@@ -563,8 +565,10 @@ csdid outcome, ivar(unit_id) time(year) gvar(treatment_year)
 * Not-yet-treated (time-varying control)
 csdid outcome, ivar(unit_id) time(year) gvar(treatment_year) notyet
 
-* Never-treated (time-invariant control)
-csdid outcome, ivar(unit_id) time(year) gvar(treatment_year) long2
+* Never-treated only, where observed
+quietly count if treatment_year == 0 & !missing(outcome, unit_id, year)
+assert r(N) > 0
+csdid outcome, ivar(unit_id) time(year) gvar(treatment_year)
 ```
 
 ### Stacked DiD
@@ -576,7 +580,7 @@ tempfile stacked
 local first = 1
 foreach cohort of local cohorts {
     use original_data, clear
-    keep if treatment_year == `cohort' | missing(treatment_year)
+    keep if treatment_year == `cohort' | treatment_year == 0
     generate cohort = `cohort'
     generate cohort_id = unit_id * 10000 + `cohort'
     if `first' {
@@ -604,9 +608,8 @@ use "state_employment.dta", clear
 
 * Define treatment
 generate treated = inlist(state_name, "California", "New York", "Massachusetts")
-generate treatment_year = 2014 if treated == 1
-generate post = (year >= 2014) if treated == 1
-replace post = 0 if treated == 0
+generate treatment_year = cond(treated, 2014, 0)
+generate byte post = (year >= 2014) if !missing(year)
 encode state_name, generate(state_id)
 xtset state_id year
 
@@ -625,8 +628,7 @@ reghdfe teen_employment i.treated##i.post, ///
 estimates store basic_did
 
 * Event study
-generate rel_time = year - treatment_year
-replace rel_time = -999 if missing(treatment_year)
+generate rel_time = max(-5, min(year - 2014, 5)) if treated & !missing(year)
 forvalues k = 5(-1)2 {
     generate lead`k' = (rel_time == -`k')
 }
@@ -690,8 +692,12 @@ twoway (line effect _time, lcolor(black)), ///
 
 ```stata
 use "paid_leave.dta", clear
-bysort state_id (year): egen first_treat = min(year) if paid_leave == 1
-bysort state_id: egen treatment_year = min(first_treat)
+* Requires complete policy histories and no reversals
+xtset state_id year
+assert inlist(paid_leave, 0, 1)
+bysort state_id (year): assert paid_leave >= paid_leave[_n-1] if _n > 1
+by state_id: egen treatment_year = min(cond(paid_leave == 1, year, .))
+replace treatment_year = 0 if missing(treatment_year)
 
 * Standard TWFE (potentially biased)
 reghdfe female_lfp paid_leave gdp_pc unemployment_rate, ///
@@ -699,10 +705,10 @@ reghdfe female_lfp paid_leave gdp_pc unemployment_rate, ///
 estimates store twfe
 
 * Bacon decomposition to diagnose
-bacondecomp female_lfp, ddetail
+bacondecomp female_lfp paid_leave, ddetail
 
 * Heterogeneity-robust: did_multiplegt
-did_multiplegt female_lfp state_id year paid_leave, ///
+did_multiplegt (old) female_lfp state_id year paid_leave, ///
     robust_dynamic dynamic(10) placebo(5) breps(100) cluster(state_id)
 
 * Heterogeneity-robust: Callaway-Sant'Anna
@@ -726,7 +732,7 @@ boottest paid_leave, cluster(state_id) boottype(wild) reps(999)
 |--------|----------|
 | Basic DiD (2x2) | Two periods, two groups, uniform treatment timing |
 | TWFE | Multiple periods/groups; cautious with staggered timing |
-| Event Study | Visualize dynamic effects, test parallel trends |
+| Event Study | Visualize dynamic effects and assess pre-trends |
 | `csdid` / `did_multiplegt` / `did_imputation` | Staggered adoption, heterogeneous effects |
 | Synthetic Control | Single or few treated units, rich pre-treatment data |
 | Triple Differences | Additional difference controls for group-specific trends |

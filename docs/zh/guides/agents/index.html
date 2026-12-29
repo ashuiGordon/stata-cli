@@ -98,6 +98,8 @@ display "N = " e(N)
 display "R2 = " %6.4f e(r2)
 display "mpg = " %9.4f _b[mpg]</code></pre>
         </div>
+        <p>npm 全局安装时可自动注册技能。pip 安装后首次运行命令时，CLI 会为检测到的 Codex 和 Claude Code 注册技能。执行 <code>stata-cli skill status</code> 查看状态，或者用 <code>stata-cli skill install --agent codex</code> 手动注册。把参数换成 <code>claude</code> 即可注册到 Claude Code。</p>
+        <p>在新会话里输入 <code>$stata-cli</code> 或 <code>/stata-cli</code>。可以先让助手运行 <code>stata-cli skill sample-audit</code>，检查哪些观测被回归排除，再用 <code>stata-cli skill robustness</code> 比较同一样本上的结果。</p>
         <h2 id="step-3">给助手一条可以验算的指令</h2>
         <p>可以让助手先读 <a href="https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md">stata-cli 技能说明</a>。安装后也可用 <code>stata-cli --no-daemon skill regression</code> 查看内置回归指南。在项目中试试这段提示词。</p>
         <div class="snippet">

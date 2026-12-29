@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -16,6 +17,18 @@ class StataIntegrationTest(unittest.TestCase):
             text=True, input="".join(json.dumps(r) + "\n" for r in requests),
             capture_output=True, timeout=120,
         )
+
+    def test_empirical_guides(self):
+        from stata_cli.skill_registry import get_topic
+        topics = ["sample-audit", "robustness", "replication", "power-analysis"]
+        requests = [{"id": topic, "cmd": "run",
+                     "code": re.search(r"```stata\n(.*?)\n```", get_topic(topic), re.S).group(1)}
+                    for topic in topics]
+        proc = self.run_stream(requests)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        replies = [json.loads(line) for line in proc.stdout.splitlines()]
+        self.assertEqual([r["id"] for r in replies if r["success"]], topics)
+        self.assertIn("Schools per arm = 25 and 25", replies[-1]["output"])
 
     def test_auto_workflow(self):
         requests = [

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Traditional two-way fixed effects (TWFE) regression can produce biased estimates under staggered treatment adoption with heterogeneous effects. TWFE uses already-treated units as controls for newly-treated units ("forbidden comparisons"), creating negative weights.
+Traditional two-way fixed effects (TWFE) regression can produce biased estimates under staggered treatment adoption with heterogeneous effects. TWFE can compare newly treated units with already-treated units. Some group-time effects may receive negative implicit weights.
 
 **Modern packages solve this by:**
 - Using only valid comparisons (never-treated or not-yet-treated as controls)
@@ -12,10 +12,10 @@ Traditional two-way fixed effects (TWFE) regression can produce biased estimates
 **Packages covered:**
 - **csdid**: Callaway-Sant'Anna group-time ATTs with flexible aggregation
 - **did_multiplegt**: de Chaisemartin-D'Haultfoeuille with built-in placebos and dynamics
-- **did_imputation**: Borusyak-Jaravel-Spiess imputation-based estimator (most efficient)
-- **didregress**: Stata 18 built-in (AIPW, IPW, RA, TWFE)
+- **did_imputation**: Borusyak-Jaravel-Spiess imputation-based estimator
+- **hdidregress / xthdidregress**: Stata 18+ heterogeneous DiD (AIPW, IPW, RA, TWFE)
 - **eventstudyinteract**: Sun-Abraham interaction-weighted estimator
-- **stackedev**: Stacked event study approach
+- **Stacked event study**: Manual construction of cohort-specific panels
 
 ### Installation
 
@@ -42,57 +42,50 @@ ssc install event_plot
 ```stata
 ssc install bacondecomp
 
-* Decompose TWFE into component 2x2 DiD comparisons
-bacondecomp outcome, ddetail stub(bacon_)
-
-* Visualize: look for negative weights and heterogeneous estimates
-scatter bacon_estimate bacon_weight, ///
-    yline(`twfe_coef', lcolor(red) lpattern(dash)) yline(0)
+* Balanced panel with an absorbing binary exposure (0 before adoption, 1 after)
+xtset unit_id year
+bacondecomp outcome treated, ddetail
 ```
 
-**When is TWFE valid?** Only when treatment effects are homogeneous across units and time, and there are no dynamic effects.
+Inspect comparisons involving already-treated controls. The weights on the 2x2 comparisons differ from the implicit weights on individual group-time treatment effects. A disagreement between estimators alone cannot diagnose bias.
 
 ## Data Structure Requirements
 
-All modern DiD packages need:
+For staggered, absorbing treatment in annual panel data, distinguish the first treatment year from current exposure. Verify never-treated status against the data source before coding it. Unknown adoption dates require separate investigation.
 
 ```stata
-* Key variables:
-* - unit_id: Panel identifier
-* - year: Time period
-* - treatment_year: Year unit FIRST receives treatment
-*   (0 or missing for never-treated units)
-* - outcome: Outcome variable
+* treatment_year is constant within unit, with 0 for verified never-treated units
+isid unit_id year
+assert !missing(treatment_year) & treatment_year >= 0
+bysort unit_id (year): assert treatment_year == treatment_year[1]
+generate byte treated = treatment_year > 0 & year >= treatment_year
 
-* Create binary treatment indicator
-generate treated = (year >= treatment_year & treatment_year > 0)
+* did_imputation and eventstudyinteract require missing dates for never-treated units
+generate first_treatment = treatment_year if treatment_year > 0
 ```
 
 ---
 
 ## csdid: Callaway and Sant'Anna (2021)
 
-Estimates group-time ATTs (ATT(g,t)) and aggregates them flexibly.
+Estimates group-time ATTs (ATT(g,t)) and aggregates them flexibly. These examples use the [SSC csdid syntax](https://github.com/friosavila/stpackages/blob/main/csdid/csdid.sthlp). Check `which csdid` and `help csdid` for the installed version.
 
 ### Syntax
 
 ```stata
 csdid outcome [covariates], ///
-    ivar(unit_id) ///           // Panel identifier
-    time(time_var) ///          // Time variable
-    gvar(first_treat_var) ///   // First treatment period (0 or . for never-treated)
-    [method(dripw|reg|ipw)] /// // Estimation method
-    [notyet | long2]            // Control group choice
+    ivar(unit_id) time(time_var) gvar(first_treat_var) ///
+    [method(dripw|reg|ipw)] [notyet] [long2]
 ```
 
 **Key options:**
-- `method(dripw)`: Doubly-robust (default, most robust)
-- `method(reg)`: Regression-based (faster)
-- `method(ipw)`: Inverse probability weighting
-- `notyet`: Use not-yet-treated as controls (default)
-- `long2`: Use only never-treated as controls
-- `wboot rseed(#)`: Wild bootstrap SEs
-- `wboot_reps(#)`: Number of bootstrap reps
+- `gvar()` holds the first treatment period, coded **0** for never-treated controls. Check for observations before adoption in each cohort.
+- `method(dripw)` uses doubly robust estimation. Check overlap and whether the covariates precede treatment.
+- `method(reg)` uses outcome regression.
+- `method(ipw)` uses inverse probability weighting.
+- The default control group consists of never-treated units where available. `notyet` includes units still awaiting treatment as well. Without never-treated units, the command falls back to not-yet-treated comparisons. Check support at each date.
+- `long2` changes the pre-treatment contrasts to use a common base immediately before adoption. It does not select controls.
+- `wboot(reps(999)) rseed(12345)` sets wild bootstrap repetitions and seed.
 
 ### Basic Usage
 
@@ -104,6 +97,8 @@ csdid wage_outcome age grade, ///
 
 ### Aggregation (estat commands)
 
+See [csdid postestimation](https://github.com/friosavila/stpackages/blob/main/csdid/csdid_postestimation.sthlp) for the supported aggregation and pre-trend windows.
+
 ```stata
 * Overall ATT
 estat simple
@@ -113,29 +108,32 @@ local se = simple_att[2,1]
 
 * By treatment cohort
 estat group
-csdid_plot, group
+csdid_plot
 
 * By calendar time
 estat calendar
-csdid_plot, calendar
+csdid_plot
 
 * Event study
 estat event, window(-5 10) estore(cs_event)
 csdid_plot, name(event_study, replace)
 
 * Pre-trend test
-estat pretrend, pre(5)
+estat pretrend, window(-5 -1)
 ```
 
 ### Sensitivity to Control Group
 
 ```stata
-* Compare not-yet-treated vs never-treated
+* Require verified never-treated controls for this comparison
+quietly count if treat_year == 0 & !missing(outcome, id, year)
+assert r(N) > 0
+* Include those still awaiting treatment
 csdid outcome, ivar(id) time(year) gvar(treat_year) method(dripw) notyet
 estat simple
 local att_notyet = r(table)[1,1]
 
-csdid outcome, ivar(id) time(year) gvar(treat_year) method(dripw) long2
+csdid outcome, ivar(id) time(year) gvar(treat_year) method(dripw)
 estat simple
 local att_never = r(table)[1,1]
 
@@ -146,12 +144,12 @@ display "Not-yet: " `att_notyet' "  Never: " `att_never'
 
 ## did_multiplegt: de Chaisemartin and D'Haultfoeuille (2020)
 
-Heterogeneity-robust estimator with built-in placebo tests and dynamic effects. Can handle treatment switchers.
+Heterogeneity-robust estimator with built-in placebo tests and dynamic effects. Can handle treatment switchers. These examples use the [wrapper's legacy mode](https://github.com/Credible-Answers/did_multiplegt) for the original estimator. For the newer dynamic estimator use `did_multiplegt (dyn) outcome unit_id year treated, effects(5) placebo(3)` and inspect its own stored results.
 
 ### Syntax
 
 ```stata
-did_multiplegt outcome unit_id time_var treatment_var, ///
+did_multiplegt (old) outcome unit_id time_var treatment_var, ///
     [robust_dynamic] ///        // Robust SEs with dynamic effects
     [dynamic(#)] ///            // Number of post-treatment periods
     [placebo(#)] ///            // Number of pre-treatment placebo periods
@@ -166,7 +164,7 @@ did_multiplegt outcome unit_id time_var treatment_var, ///
 ### Basic Usage
 
 ```stata
-did_multiplegt price hospital_id year merged, ///
+did_multiplegt (old) price hospital_id year merged, ///
     robust_dynamic dynamic(5) placebo(3) breps(100) cluster(hospital_id)
 
 * Results stored in e()
@@ -182,7 +180,7 @@ forvalues k = 1/3 {
 ### Joint Placebo Test
 
 ```stata
-did_multiplegt price hospital_id year merged, ///
+did_multiplegt (old) price hospital_id year merged, ///
     robust_dynamic dynamic(5) placebo(3) breps(200) ///
     cluster(hospital_id) jointtestplacebo
 
@@ -228,7 +226,7 @@ restore
 ### Saving Results
 
 ```stata
-did_multiplegt price hospital_id year merged, ///
+did_multiplegt (old) price hospital_id year merged, ///
     robust_dynamic dynamic(5) placebo(3) breps(100) ///
     cluster(hospital_id) save_results("did_multiplegt_output")
 * Creates did_multiplegt_output.dta
@@ -238,7 +236,7 @@ did_multiplegt price hospital_id year merged, ///
 
 ## did_imputation: Borusyak, Jaravel, and Spiess (2021)
 
-Imputation-based approach: imputes counterfactual outcomes for treated units using untreated observations. Most efficient estimator under homoskedasticity.
+Impute untreated outcomes from pre-treatment and never-treated observations. [did_imputation](https://github.com/borusyak/did_imputation/blob/main/did_imputation.sthlp) expects a missing first treatment date for never-treated units. Inspect sample changes when using `autosample`.
 
 ### Syntax
 
@@ -246,17 +244,17 @@ Imputation-based approach: imputes counterfactual outcomes for treated units usi
 did_imputation outcome unit_id time_var first_treat_var, ///
     [horizons(numlist)] ///     // Event times (e.g., 0/10)
     [pretrend(#)] ///           // Pre-treatment periods to test
-    [autosample] ///            // Automatically balance sample
-    [minn(#)] ///               // Min obs per group-time
+    [autosample] ///            // Drop observations that cannot be imputed
+    [minn(#)] ///               // Minimum effective treated sample size
     [controls(varlist)] ///     // Control variables (partialled out)
     [cluster(varname)] ///      // Cluster SEs
-    [agg(simple|event|cohort|time)] // Aggregation type
+    [hetby(varname)]            // Effects by subgroup
 ```
 
 ### Basic Usage
 
 ```stata
-did_imputation employed idcode year first_treatment, autosample minn(0)
+did_imputation employed idcode year first_treatment, autosample
 ```
 
 ### Event Study
@@ -285,73 +283,63 @@ test pre1 pre2 pre3 pre4 pre5
 
 ```stata
 * Cohort-specific effects
-did_imputation employed idcode year first_treatment, horizons(0/5) agg(cohort) autosample
+did_imputation employed idcode year first_treatment, hetby(treatment_year) autosample
 
 * Calendar-time effects
-did_imputation employed idcode year first_treatment, horizons(0/5) agg(time) autosample
+did_imputation employed idcode year first_treatment, hetby(year) autosample
 ```
 
 ---
 
-## didregress: Stata 18 Built-in Command
+## Official Heterogeneous DiD Commands (Stata 18+)
 
-Requires Stata 18+. Multiple estimators in one command.
-
-### Syntax
-
-```stata
-didregress (outcome [covariates]) (treatment_var [covariates]), ///
-    group(unit_id) time(time_var) ///
-    [aipw | ipw | ra | twfe] ///
-    [vce(cluster varname)]
-```
-
-- Covariates in outcome equation: for RA and AIPW
-- Covariates in treatment equation: for IPW and AIPW
+Use [hdidregress and xthdidregress](https://www.stata.com/stata18/heterogeneous-difference-in-differences/) when the ATET may vary by cohort and time. Choose the estimator (`aipw`, `ipw`, `ra`, or `twfe`) immediately after the command name. The separate `didregress` and `xtdidregress` commands fit conventional DiD models.
 
 ### Usage
 
-```stata
-* AIPW (default, doubly robust)
-didregress (outcome gdp_growth) (treated gdp_growth), ///
-    group(state) time(year) aipw vce(cluster state)
+Choose one design. Here treatment is assigned by state, `treated` records current exposure, and `x1` and `x2` are predetermined covariates. The [postestimation commands](https://www.stata.com/manuals/causalhdidregresspostestimation.pdf) aggregate by exposure, cohort, or calendar time.
 
-* Post-estimation aggregations
-estat aggregation, event window(-5 10)
+```stata
+* Repeated cross-sections
+hdidregress aipw (outcome x1) (treated x2), group(state) time(year)
+
+* Alternatively, panel data with one row per person-year
+xtset person_id year
+xthdidregress aipw (outcome x1) (treated x2), group(state)
+
+* After either model
+estat aggregation, dynamic graph
 estat aggregation, cohort
 estat aggregation, time
-estat grlevelsof
+estat atetplot
 ```
-
-**Advantages:** Official support, multiple estimators, clean post-estimation.
-**Limitations:** Stata 18 only, fewer diagnostics than specialized packages, no built-in event study plots.
 
 ---
 
 ## eventstudyinteract: Sun and Abraham (2021)
 
-Interaction-weighted estimator avoiding negative weights.
+The [interaction-weighted estimator](https://github.com/lsun20/EventStudyInteract/blob/main/eventstudyinteract.sthlp) interacts relative-time indicators with cohorts internally. Supply one dummy per relative period.
 
 ```stata
 ssc install eventstudyinteract
 
-* Create interaction terms for each cohort x relative-time
-levelsof treatment_year if treatment_year > 0, local(cohorts)
-foreach g of local cohorts {
-    forvalues k = -5/10 {
-        if `k' != -1 {
-            generate treat_`g'_`k' = (treatment_year == `g' & rel_time == `k')
-        }
-    }
+* first_treatment is missing for verified never-treated controls
+generate byte never_treated = missing(first_treatment)
+generate rel_time = year - first_treatment
+* Pool extreme periods in the endpoints. Omit -1.
+replace rel_time = max(-5, min(rel_time, 10)) if !missing(rel_time)
+forvalues k = 5(-1)2 {
+    generate byte pre`k' = (rel_time == -`k')
+}
+forvalues k = 0/10 {
+    generate byte post`k' = (rel_time == `k')
 }
 
-eventstudyinteract outcome treat_*, ///
-    absorb(unit_id year) ///
-    cohort(treatment_year) ///
-    control_cohort(never_treated) ///
-    vce(cluster unit_id)
+eventstudyinteract outcome pre5-pre2 post0-post10, ///
+    absorb(unit_id year) cohort(first_treatment) ///
+    control_cohort(never_treated) vce(cluster unit_id)
 
-event_plot, default_look ///
+event_plot e(b_iw)#e(V_iw), stub_lag(post#) stub_lead(pre#) default_look ///
     graph_opt(xtitle("Event Time") ytitle("Effect"))
 ```
 
@@ -362,15 +350,14 @@ event_plot, default_look ///
 Stack separate datasets per cohort, each with its own never-treated control group.
 
 ```stata
-levelsof treatment_year if !missing(treatment_year), local(cohorts)
+levelsof treatment_year if treatment_year > 0 & !missing(treatment_year), local(cohorts)
 tempfile stacked
 local first = 1
 
 foreach cohort of local cohorts {
     preserve
-    keep if treatment_year == `cohort' | missing(treatment_year)
+    keep if treatment_year == `cohort' | treatment_year == 0
     generate stack_cohort = `cohort'
-    generate stack_id = unit_id * 10000 + `cohort'
     generate stack_reltime = year - `cohort'
 
     if `first' {
@@ -385,16 +372,17 @@ foreach cohort of local cohorts {
 }
 
 use `stacked', clear
-
-* Create event time dummies (omit -1)
-forvalues k = 5(-1)1 {
-    generate lead`k' = (stack_reltime == -`k')
+egen stack_id = group(unit_id stack_cohort)
+* Keep controls at zero and pool endpoints. Omit -1 for treated units.
+replace stack_reltime = max(-5, min(stack_reltime, 10))
+forvalues k = 5(-1)2 {
+    generate lead`k' = treatment_year == stack_cohort & (stack_reltime == -`k')
 }
 forvalues k = 0/10 {
-    generate lag`k' = (stack_reltime == `k')
+    generate lag`k' = treatment_year == stack_cohort & (stack_reltime == `k')
 }
 
-reghdfe outcome lead* lag*, absorb(stack_id stack_cohort#year) cluster(unit_id)
+reghdfe outcome lead* lag*, absorb(stack_id stack_cohort#year) vce(cluster unit_id)
 ```
 
 ---
@@ -403,24 +391,25 @@ reghdfe outcome lead* lag*, absorb(stack_id stack_cohort#year) cluster(unit_id)
 
 | Scenario | Package | Why |
 |----------|---------|-----|
-| Single treatment period | Any / TWFE | All equivalent |
+| Common adoption date | Conventional DiD / TWFE | Compare exposed and unexposed changes |
 | Flexible aggregation needed | `csdid` | Group, calendar, event study aggregations |
 | Built-in placebos + dynamics | `did_multiplegt` | Comprehensive diagnostics |
-| Maximum efficiency | `did_imputation` | Lowest SEs under homoskedasticity |
-| Official Stata 18 | `didregress` | Integrated post-estimation |
+| Imputation from untreated observations | `did_imputation` | Explicit untreated outcome model |
+| Official Stata 18+ heterogeneous DiD | `hdidregress` / `xthdidregress` | Integrated post-estimation |
 | Cohort-specific event studies | `eventstudyinteract` | Transparent weights |
 | Teaching / transparency | Stacked event study | Easy to explain |
 
-**Decision rule:** If staggered adoption, always use at least one robust method. Report TWFE alongside for comparison. If estimates diverge, heterogeneity is present and TWFE is biased.
+**Decision rule:** For staggered adoption, select a heterogeneity-robust method appropriate to the design. When comparing against TWFE, document differences in target effects, samples, weights, and assumptions.
 
 ---
 
 ## Event Study Setup
 
 ```stata
-* Relative time variable
-generate event_time = year - treatment_year
-replace event_time = -1000 if missing(treatment_year) | treatment_year == 0
+* Relative time for treated units. For wider windows, pool endpoints first.
+assert !missing(treatment_year, year)
+generate event_time = year - treatment_year if treatment_year > 0
+assert inrange(event_time, -10, 10) if treatment_year > 0
 
 * Event time dummies (omit -1 as reference)
 forvalues k = 10(-1)2 {
@@ -432,18 +421,15 @@ forvalues k = 0/10 {
 ```
 
 **GOTCHA — event-study interaction syntax:**
-- Correct: `ib(-1).rel_time#1.treated` — base prefix goes on the factored variable
-- Wrong: `treated#ib(-1).rel_time` — produces wrong model or error
-- NEVER use hyphenated variable names for negative event times (e.g., `lead-3`). Stata parses `event-3` as `event MINUS 3`, not a variable name. Use: `local pre = abs(`k'); gen lead`pre' = (rel_time == -`k')`
-- Use `testparm` for testing negative factor levels, not `test` (which fails with negative levels)
-- Prefer factor notation (`i.rel_time#i.treated`) over manual dummies to avoid these issues entirely
+- Stata factor variables require nonnegative integer levels. Use explicit lead/lag dummies, or shift the event clock and base category together.
+- For a common treatment date and calendar-year indicators, use `ib2009.year##i.ever_treated` if adoption is in 2010. Include untreated controls in the sample.
+- Keep all relative-time dummies at zero for never-treated controls. Choose the endpoint rule before creating dummies to avoid including distant periods in the reference category.
 
 ### Binning Distant Endpoints
 
 ```stata
-generate event_time_binned = event_time
-replace event_time_binned = -10 if event_time < -10 & event_time != -1000
-replace event_time_binned = 10 if event_time > 10
+* Alternative to the window assertion above, before creating leads and lags
+replace event_time = max(-10, min(event_time, 10)) if !missing(event_time)
 ```
 
 ### Testing Pre-Trends
@@ -453,7 +439,7 @@ replace event_time_binned = 10 if event_time > 10
 test lead10 lead9 lead8 lead7 lead6 lead5 lead4 lead3 lead2
 
 * Or after csdid:
-estat pretrend, pre(5)
+estat pretrend, window(-5 -1)
 ```
 
 ---
@@ -469,10 +455,11 @@ estat pretrend, pre(5)
 csdid outcome, ivar(id) time(year) gvar(g) wboot rseed(12345)
 
 * did_multiplegt: explicit cluster + bootstrap reps
-did_multiplegt outcome id year treat, breps(200) cluster(state_id)
+did_multiplegt (old) outcome id year treat, breps(200) cluster(state_id)
 
 * did_imputation: cluster option
-did_imputation outcome id year g, autosample cluster(id)
+generate first_treatment = g if g > 0
+did_imputation outcome id year first_treatment, autosample cluster(id)
 
 * didregress: standard vce()
 didregress (outcome) (treat), group(id) time(year) vce(cluster state_id)
@@ -508,16 +495,17 @@ estat simple
 local est2 = r(table)[1,1]
 
 * 3. did_multiplegt
-did_multiplegt outcome unit_id year treated, robust_dynamic breps(100) cluster(unit_id)
+did_multiplegt (old) outcome unit_id year treated, robust_dynamic breps(100) cluster(unit_id)
 local est3 = e(effect)
 
 * 4. did_imputation
-did_imputation outcome unit_id year treatment_year, autosample cluster(unit_id)
+did_imputation outcome unit_id year first_treatment, autosample cluster(unit_id)
 local est4 = _b[tau]
 
-* 5. didregress (Stata 18)
-capture didregress (outcome x1 x2) (treated x1 x2), group(unit_id) time(year) aipw
-capture local est5 = _b[ATET:r1vs0.treated]
+* 5. Official panel command (Stata 18+). Inspect cohort and exposure effects.
+xtset unit_id year
+xthdidregress aipw (outcome x1 x2) (treated x1 x2), group(unit_id)
+estat aggregation, dynamic
 
 * Compare
 display "TWFE: " `est1'
@@ -541,7 +529,8 @@ reghdfe outcome treated covars, absorb(unit_id year) vce(cluster unit_id)
 local twfe = _b[treated]
 
 * 2. Bacon decomposition
-bacondecomp outcome, ddetail
+xtset unit_id year
+bacondecomp outcome treated, ddetail
 
 * 3. Main estimation
 csdid outcome covars, ivar(unit_id) time(year) gvar(treatment_year) ///
@@ -551,15 +540,18 @@ csdid outcome covars, ivar(unit_id) time(year) gvar(treatment_year) ///
 estat simple                              // Overall ATT
 estat group                               // By cohort
 estat event, window(-5 10) estore(es)     // Event study
-estat pretrend, pre(5)                    // Pre-trend test
 
-* 5. Plots
+* 5. Plot the event aggregation before running a new postestimation command
 csdid_plot, name(event_study, replace)
+estat pretrend, window(-5 -1)
 
-* 6. Robustness: never-treated controls
-csdid outcome covars, ivar(unit_id) time(year) gvar(treatment_year) ///
-    method(dripw) long2
-estat simple
+* 6. Robustness: never-treated controls, if present in the sample
+quietly count if treatment_year == 0 & !missing(outcome, covars, unit_id, year)
+if r(N) > 0 {
+    csdid outcome covars, ivar(unit_id) time(year) gvar(treatment_year) ///
+        method(dripw)
+    estat simple
+}
 
 * 7. Robustness: alternative methods
 csdid outcome covars, ivar(unit_id) time(year) gvar(treatment_year) ///
@@ -573,7 +565,7 @@ estat simple
 
 ## Pre-Publication Checklist
 
-- [ ] Test parallel trends (visual + formal `estat pretrend`)
+- [ ] Assess pre-trends visually and with `estat pretrend`. Nonrejection cannot establish parallel trends.
 - [ ] Show event study plot
 - [ ] Report Goodman-Bacon decomposition (if staggered)
 - [ ] Use at least one heterogeneity-robust estimator

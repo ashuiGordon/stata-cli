@@ -1,0 +1,2 @@
+include SKILL.md
+include package.json bin/cli.js bin/postinstall.js bin/runner.py

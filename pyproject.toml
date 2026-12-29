@@ -1,6 +1,6 @@
 [project]
 name = "stata-cli"
-version = "0.6.0"
+version = "0.7.0"
 description = "Agent-native Stata CLI for AI coding agents and empirical research"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -47,7 +47,7 @@ Changelog = "https://github.com/ashuiGordon/stata-cli/blob/main/CHANGELOG.md"
 data = ["numpy", "pandas"]
 
 [project.scripts]
-stata-cli = "stata_cli.main:cli"
+stata-cli = "stata_cli.main:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]

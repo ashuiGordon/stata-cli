@@ -1,5 +1,5 @@
 """Allow ``python -m stata_cli``."""
 
-from .main import cli
+from .main import main
 
-cli()
+main()

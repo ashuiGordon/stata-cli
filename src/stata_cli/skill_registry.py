@@ -53,6 +53,11 @@ TOPIC_CATALOG: List[Tuple[str, str, str]] = [
     ("tables-reporting", "Output & Workflow", "putexcel, putdocx, putpdf, LaTeX, collect"),
     ("workflow-best-practices", "Output & Workflow", "Project structure, master do-files, version control"),
     ("external-tools-integration", "Output & Workflow", "Python via python:, R via rsource, shell, Git"),
+    # Empirical workflows
+    ("sample-audit", "Empirical Workflows", "Key uniqueness, merge coverage, attrition, e(sample)"),
+    ("robustness", "Empirical Workflows", "Separate specification changes from sample changes"),
+    ("replication", "Empirical Workflows", "Reproduce a table and check N, coefficients and standard errors"),
+    ("power-analysis", "Empirical Workflows", "Sample size, statistical power, MDE and cluster designs"),
     # Community Packages
     ("reghdfe", "Community Packages", "High-dimensional fixed effects OLS"),
     ("estout", "Community Packages", "Publication-quality regression tables (esttab/estout)"),
@@ -113,6 +118,10 @@ _ALIASES: Dict[str, str] = {
     "selection": "sample-selection",
     "iv": "ivreg2",
     "gtools": "data-manipulation",
+    "power": "power-analysis",
+    "mde": "power-analysis",
+    "audit": "sample-audit",
+    "replicate": "replication",
 }
 
 

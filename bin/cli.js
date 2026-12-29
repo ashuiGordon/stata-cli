@@ -1,40 +1,26 @@
 #!/usr/bin/env node
 
-/**
- * Thin Node.js wrapper so `npx stata-cli` works.
- *
- * Tries, in order:
- *   1. uvx  stata-cli   (fast, isolated)
- *   2. pipx run stata-cli
- *   3. python3 -m stata_cli  (assumes pip-installed)
- */
-
-const { execFileSync } = require("child_process");
-const args = process.argv.slice(2);
-
+// Use bundled sources first. Pin isolated fallbacks to the same release.
+const { spawnSync } = require("node:child_process");
+const path = require("node:path");
+const spec = "stata-cli==" + require("../package.json").version;
+const script = path.join(__dirname, "runner.py");
 const runners = [
-  { cmd: "uvx",     argv: ["stata-cli", ...args] },
-  { cmd: "pipx",    argv: ["run", "stata-cli", ...args] },
-  { cmd: "python3", argv: ["-m", "stata_cli", ...args] },
-  { cmd: "python",  argv: ["-m", "stata_cli", ...args] },
+  ["python3", script],
+  ["python", script],
+  ["py", script],
+  ["uvx", "--from", spec, "stata-cli"],
+  ["pipx", "run", "--spec", spec, "stata-cli"],
 ];
 
-for (const { cmd, argv } of runners) {
-  try {
-    execFileSync(cmd, argv, { stdio: "inherit" });
-    process.exit(0);
-  } catch (err) {
-    if (err.status != null) {
-      // The child ran but exited non-zero – propagate its exit code.
-      process.exit(err.status);
-    }
-    // Command not found – try the next runner.
-  }
+for (const [cmd, ...prefix] of runners) {
+  const child = spawnSync(cmd, [...prefix, ...process.argv.slice(2)], { stdio: "inherit" });
+  if (child.error?.code === "ENOENT") continue;
+  // Only the local bootstrap can request another interpreter, before any user code runs.
+  if (prefix[0] === script && child.status === 86) continue;
+  if (child.error) console.error(child.error.message);
+  process.exit(child.status ?? 1);
 }
 
-console.error(
-  "stata-cli: could not find a Python environment.\n" +
-  "Install one of: uv (https://github.com/astral-sh/uv), " +
-  "pipx (https://pypa.github.io/pipx/), or Python 3.10+."
-);
+console.error("stata-cli needs uvx, pipx or Python 3.9+ with Click 8+ (python3 -m pip install 'click>=8').");
 process.exit(1);

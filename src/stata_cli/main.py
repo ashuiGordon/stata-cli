@@ -405,9 +405,11 @@ def frame_cmd(ctx):
 @cli.command("skill", context_settings=dict(ignore_unknown_options=True, allow_extra_args=True))
 @click.argument("topic", required=False, default=None)
 @click.option("--list", "list_topics", is_flag=True, default=False, help="List all available topics.")
+@click.option("--agent", type=click.Choice(["codex", "claude", "all"]), default=None,
+              help="Target for install, status or uninstall (default: all).")
 @click.pass_context
-def skill_cmd(ctx, topic, list_topics):
-    """Stata reference library — 57 topics, use 'skill --list' to browse.
+def skill_cmd(ctx, topic, list_topics, agent):
+    """Agent registration and 61 Stata topics. Use 'skill --list' to browse.
 
     Without arguments, shows the overview (gotchas, common patterns, routing table).
     With a topic name, shows the detailed reference for that topic.
@@ -419,7 +421,28 @@ def skill_cmd(ctx, topic, list_topics):
       stata-cli skill regression       # linear regression reference
       stata-cli skill did              # difference-in-differences
       stata-cli skill reghdfe          # reghdfe package guide
+      stata-cli skill status           # check Codex and Claude Code
+      stata-cli skill install          # register both agents
+      stata-cli skill uninstall --agent claude
     """
+    if topic in ("install", "status", "uninstall"):
+        if list_topics or ctx.args:
+            raise click.UsageError("Use skill install/status/uninstall [--agent codex|claude|all].")
+        from .agent_skill import manage
+        rows = manage(topic, agent or "all")
+        if ctx.obj["json"]:
+            click.echo(json.dumps(rows))
+        else:
+            for row in rows:
+                detail = f" ({row['error']})" if "error" in row else ""
+                click.echo(f"{row['agent']}: {row['status']}  {row['path']}{detail}")
+        if any(row["status"] == "error" or
+               (topic != "status" and row["status"] in ("protected", "modified"))
+               for row in rows):
+            ctx.exit(1)
+        return
+    if agent:
+        raise click.UsageError("--agent requires install, status or uninstall.")
     from .skill_registry import get_overview, get_topic, list_topics as _list_topics
 
     if list_topics:
@@ -598,9 +621,13 @@ def daemon_restart(ctx, idle_timeout):
         _exit(EXIT_INIT_FAILURE)
 
 
-# Allow running as `python -m stata_cli`
 def main():
-    cli()
+    # Keep imports and management commands (especially status) free of writes.
+    args = sys.argv[1:]
+    if not ("skill" in args and any(a in ("install", "status", "uninstall") for a in args)):
+        from .agent_skill import auto_register
+        auto_register()
+    cli(prog_name="stata-cli")
 
 
 if __name__ == "__main__":

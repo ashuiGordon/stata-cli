@@ -82,11 +82,13 @@ reghdfe y x1 x2, absorb(panelid timevar) vce(cluster panelid)
 ### Difference-in-Differences
 ```stata
 * Classic 2x2 DiD
-gen post = (year >= treatment_year)
+* policy_year is the common intervention date for both groups
+assert !missing(year, policy_year, treated)
+gen post = (year >= policy_year)
 gen treat_post = treated * post
 regress y treated post treat_post, vce(cluster id)
 
-* Modern staggered DiD (Callaway & Sant'Anna)
+* Modern staggered DiD (Callaway & Sant'Anna), first_treat = 0 for never treated
 csdid y x1 x2, ivar(id) time(year) gvar(first_treat) agg(event)
 ```
 
@@ -170,6 +172,14 @@ Use `stata-cli skill --list` to see all topics with descriptions.
 | `tables-reporting` | putexcel, putdocx, LaTeX, collect |
 | `workflow-best-practices` | Project structure, version control |
 | `external-tools` | Python via python:, R, shell commands |
+
+### Empirical Workflows
+| Topic | Task |
+|-------|------|
+| `sample-audit` | Track merge losses, exclusions and e(sample) |
+| `robustness` | Compare specifications on identical observations |
+| `replication` | Verify N, coefficients and standard errors against a table |
+| `power-analysis` | Plan sample size, power and MDE for individual or cluster assignment |
 
 ### Community Packages
 | Topic | What It Does |

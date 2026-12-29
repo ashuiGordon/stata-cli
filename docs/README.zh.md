@@ -22,7 +22,7 @@
 
 ## 为什么选择 stata-cli？
 
-- **Agent 原生设计** — 结构化 JSON 输出、退出码、内置 [SKILL.md](../SKILL.md) 定义 — AI Agent 无需额外配置即可操作 Stata
+- **Agent 集成** — 提供结构化 JSON 输出与退出码，自动为检测到的 Codex 和 Claude Code [注册技能](#codex-和-claude-code)。
 - **加速连续调用** — 守护进程让 Stata 常驻，`stream` 还能让多条请求共用一个 Python 客户端。
 - **功能全覆盖** — 运行代码、执行 `.do` 文件、查看数据、浏览帮助、导出图表、中断执行 — 一个工具搞定一切
 - **AI 友好优化** — 精简输出模式、Token 限制管理、结构化 JSON 响应、图表自动命名 — 专为 Agent 工具调用设计
@@ -47,7 +47,7 @@
 | **守护进程** | 后台常驻进程实现亚秒级执行；支持通过 `--session` 并行多会话 |
 | **输出控制** | 精简模式、JSON 输出、Token 限制管理、日志文件输出 |
 | **中断执行** | 发送 break 信号停止正在运行的命令 |
-| **Skill 知识库** | 内置 57 个 Stata 参考主题：语法、计量经济学、因果推断、社区包 |
+| **Skill 知识库** | 内置 61 个 Stata 参考主题：语法、计量经济学、因果推断、社区包 |
 
 ## 安装与快速开始
 
@@ -78,7 +78,7 @@ npx stata-cli run "display 1+1"
 npm install -g stata-cli
 ```
 
-npm 包是一个轻量包装器，会自动调用 `uvx`、`pipx` 或 `python3`。
+npm 启动器使用 `uvx`、`pipx` 或已安装 Click 8+ 的本地 Python 3.9+。
 
 **方式三 — 从源码安装：**
 
@@ -101,6 +101,21 @@ stata-cli run "display 1+1"
 stata-cli daemon start
 stata-cli run "sysuse auto, clear"    # 复用常驻会话
 ```
+
+### Codex 和 Claude Code
+
+`npm install -g stata-cli` 在允许安装脚本且本机有 Python 时自动注册技能。通过 pip、npx 或禁用安装脚本的 npm 安装后，首次运行 `stata-cli detect` 等命令会自动注册。默认只为检测到的客户端注册。普通项目依赖的 npm 安装过程不会修改用户配置。
+
+```bash
+stata-cli skill status                   # 只读检查两个客户端
+stata-cli skill install                  # 主动注册两个客户端
+stata-cli skill install --agent codex    # 只注册 Codex
+stata-cli skill uninstall --agent claude # 移除并暂停 Claude Code 自动注册
+```
+
+默认路径为 `~/.agents/skills/stata-cli/SKILL.md` 和 `~/.claude/skills/stata-cli/SKILL.md`。支持 `CLAUDE_CONFIG_DIR`，保留已有的 Codex 旧路径。升级会保留手动编辑过的文件、同名第三方技能和符号链接。可在安装和运行前设置 `STATA_CLI_AUTO_SKILL=0` 关闭自动注册。卸载 CLI 前先执行 `stata-cli skill uninstall` 可移除两处托管文件，重新执行 `skill install` 即可恢复。
+
+新开会话后可在 Codex 输入 `$stata-cli`，或在 Claude Code 输入 `/stata-cli`。如果 CLI 安装在虚拟环境中，请确保助手的终端能找到该命令。
 
 ## AI Agent 快速开始
 
@@ -259,13 +274,17 @@ stata-cli frame
 
 ```bash
 stata-cli skill                # 概览：避坑指南、常用模式、主题路由表
-stata-cli skill --list         # 列出全部 57 个主题及说明
+stata-cli skill --list         # 列出全部 61 个主题及说明
+stata-cli skill sample-audit   # 核对合并、样本流失和 e(sample)
+stata-cli skill robustness     # 区分样本变化与模型设定变化
+stata-cli skill replication    # 复核表中样本量、系数和标准误
+stata-cli skill power          # 样本量、功效、最小可检测效应
 stata-cli skill regression     # 线性回归参考
 stata-cli skill did            # 现代 DiD 社区包 (csdid, did_multiplegt)
 stata-cli skill reghdfe        # reghdfe 包用法
 ```
 
-内置参考知识库，涵盖数据管理、计量经济学、因果推断、图表、Mata 编程及 20+ 社区包。支持别名（如 `did` 对应 `difference-in-differences`，`panel` 对应 `panel-data`）。
+用 `diff-in-diff` 查看研究设计，用 `did` 查询社区估计命令。知识库包含 20 个社区包主题。
 
 ## 流式执行
 

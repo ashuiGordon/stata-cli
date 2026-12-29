@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-12-29
+
+- Ship SKILL.md in both distributions. Register it for detected Codex and Claude Code clients on first use and during supported global npm installs.
+- Add `skill install`, `skill status` and `skill uninstall`, with per-client controls, edit protection and an opt-out via `STATA_CLI_AUTO_SKILL=0`.
+- Expand the reference library to 61 topics with sample audit, robustness, replication and power analysis. Correct staggered DiD comparison groups, treatment dates and fixed effects examples.
+- Keep the npm launcher aligned with the matching Python release.
+
 ## [0.6.0] - 2026-12-28
 
 - Add `stream` for ordered JSON Lines requests in one client and Stata session.

@@ -98,6 +98,8 @@ display "N = " e(N)
 display "R2 = " %6.4f e(r2)
 display "mpg = " %9.4f _b[mpg]</code></pre>
         </div>
+        <p>A global npm installation can register the skill during setup. After a pip install, the first CLI run registers it for detected Codex and Claude Code clients. Check <code>stata-cli skill status</code> or use <code>stata-cli skill install --agent codex</code> to register explicitly. Use <code>claude</code> for Claude Code.</p>
+        <p>Try <code>$stata-cli</code> or <code>/stata-cli</code> in a fresh session. Ask the agent to consult <code>stata-cli skill sample-audit</code> for exclusions, then <code>stata-cli skill robustness</code> to compare estimates on the same sample.</p>
         <h2 id="step-3">Give the agent a checkable task</h2>
         <p>Point the agent to the <a href="https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md">stata-cli skill guide</a>. The installed CLI also includes targeted help via <code>stata-cli --no-daemon skill regression</code>. Try this prompt in your project folder.</p>
         <div class="snippet">

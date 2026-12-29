@@ -1,1083 +1,200 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>stata-cli — Agent-native Stata CLI for empirical research</title>
-    <meta name="description" content="Let Codex, Claude Code, Cursor, and other AI coding agents run Stata, inspect datasets, retrieve econometric results as JSON, and export graphs via PyStata.">
-    <meta name="theme-color" content="#f7f6f2">
-    <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="stata-cli — Agent-native Stata CLI">
-    <meta property="og:description" content="From .do file to structured result. Run Stata from any shell-capable AI agent.">
-    <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/">
-    <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/hero-evidence.png">
-    <meta name="twitter:card" content="summary_large_image">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css">
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "stata-cli",
-        "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "macOS, Windows, Linux",
-        "description": "Agent-native Stata CLI for AI coding agents and empirical research.",
-        "url": "https://ashuigordon.github.io/stata-cli/",
-        "downloadUrl": "https://pypi.org/project/stata-cli/",
-        "softwareVersion": "0.6.0",
-        "license": "https://opensource.org/licenses/MIT",
-        "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-        }
-    }
-    </script>
-    <style>
-        :root {
-            --paper: #f7f6f2;
-            --paper-bright: #fffefa;
-            --ink: #0b0b0d;
-            --muted: #5e6068;
-            --line: rgba(11, 11, 13, 0.14);
-            --line-strong: rgba(11, 11, 13, 0.3);
-            --blue: #1454e8;
-            --cyan: #08a8d6;
-            --dark: #111216;
-            --dark-muted: #a9acb5;
-            --radius-pill: 999px;
-            --radius-panel: 28px;
-            --page-pad: clamp(20px, 3.4vw, 52px);
-            --content-max: 1480px;
-            --ease: cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        html {
-            scroll-behavior: smooth;
-            background: var(--paper);
-        }
-
-        body {
-            margin: 0;
-            color: var(--ink);
-            background: var(--paper);
-            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            font-size: 16px;
-            line-height: 1.5;
-            -webkit-font-smoothing: antialiased;
-            text-rendering: optimizeLegibility;
-        }
-
-        a {
-            color: inherit;
-            text-decoration: none;
-        }
-
-        button {
-            color: inherit;
-            font: inherit;
-        }
-
-        :focus-visible {
-            outline: 3px solid rgba(20, 84, 232, 0.34);
-            outline-offset: 3px;
-        }
-
-        .shell {
-            width: min(100%, var(--content-max));
-            margin: 0 auto;
-            padding-inline: var(--page-pad);
-        }
-
-        .site-header {
-            position: fixed;
-            inset: 0 0 auto;
-            z-index: 50;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 18px;
-            height: 84px;
-            padding: 16px var(--page-pad);
-            background: rgba(247, 246, 242, 0.92);
-            border-bottom: 1px solid transparent;
-            backdrop-filter: blur(18px);
-            transition: border-color 220ms ease, background-color 220ms ease;
-        }
-
-        .site-header.scrolled {
-            border-bottom-color: var(--line);
-            background: rgba(247, 246, 242, 0.97);
-        }
-
-        .header-left,
-        .header-right,
-        .header-tags,
-        .hero-actions,
-        .hero-topics,
-        .section-kicker,
-        .install-tabs,
-        .footer-links {
-            display: flex;
-            align-items: center;
-        }
-
-        .header-left {
-            gap: 18px;
-            min-width: 0;
-        }
-
-        .header-right {
-            gap: 10px;
-        }
-
-        .brand {
-            font-size: 22px;
-            font-weight: 700;
-            letter-spacing: -0.04em;
-            white-space: nowrap;
-        }
-
-        .menu-button,
-        .header-cta,
-        .header-tags,
-        .topic-pill,
-        .install-tab,
-        .copy-button {
-            border-radius: var(--radius-pill);
-        }
-
-        .menu-button {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            min-height: 40px;
-            padding: 7px 15px 7px 8px;
-            background: var(--paper-bright);
-            border: 1px solid var(--line);
-            cursor: pointer;
-            transition: transform 180ms ease, border-color 180ms ease;
-        }
-
-        .menu-button:hover {
-            transform: translateY(-1px);
-            border-color: var(--line-strong);
-        }
-
-        .menu-icon {
-            display: grid;
-            width: 26px;
-            height: 26px;
-            place-items: center;
-            color: white;
-            background: var(--ink);
-            border-radius: 50%;
-            font-size: 11px;
-        }
-
-        .menu-label {
-            font-size: 12px;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-        }
-
-        .header-tags {
-            gap: 12px;
-            padding: 10px 16px;
-            color: var(--muted);
-            background: rgba(11, 11, 13, 0.045);
-            font-size: 12px;
-            white-space: nowrap;
-        }
-
-        .header-tags span + span {
-            padding-left: 12px;
-            border-left: 1px solid var(--line);
-        }
-
-        .header-cta {
-            display: inline-flex;
-            align-items: center;
-            gap: 9px;
-            min-height: 42px;
-            padding: 0 18px;
-            color: white;
-            background: var(--blue);
-            font-size: 13px;
-            font-weight: 600;
-            transition: transform 180ms ease, background-color 180ms ease;
-        }
-
-        .header-cta:hover {
-            transform: translateY(-1px);
-            background: #0b43c7;
-        }
-
-        .site-menu {
-            position: fixed;
-            top: 70px;
-            left: var(--page-pad);
-            z-index: 60;
-            display: grid;
-            gap: 4px;
-            width: min(360px, calc(100vw - 40px));
-            padding: 14px;
-            background: var(--paper-bright);
-            border: 1px solid var(--line);
-            border-radius: 22px;
-            box-shadow: 0 24px 70px rgba(11, 11, 13, 0.16);
-            opacity: 0;
-            pointer-events: none;
-            transform: translateY(-8px) scale(0.98);
-            transform-origin: top left;
-            transition: opacity 180ms ease, transform 180ms var(--ease);
-        }
-
-        .site-menu.open {
-            opacity: 1;
-            pointer-events: auto;
-            transform: translateY(0) scale(1);
-        }
-
-        .site-menu a {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 13px 14px;
-            border-radius: 13px;
-            font-size: 14px;
-            font-weight: 500;
-        }
-
-        .site-menu a:hover {
-            background: rgba(11, 11, 13, 0.05);
-        }
-
-        .hero {
-            position: relative;
-            min-height: max(760px, 100svh);
-            overflow: hidden;
-            border-bottom: 1px solid var(--line);
-        }
-
-        .hero-art {
-            position: absolute;
-            top: clamp(56px, 5.5vh, 78px);
-            right: clamp(-32px, -1.5vw, -14px);
-            width: min(74vw, 1040px);
-            animation: art-in 1.5s var(--ease) both;
-        }
-
-        .hero-art img {
-            display: block;
-            width: 100%;
-            height: auto;
-        }
-
-        .hero-copy {
-            position: absolute;
-            left: var(--page-pad);
-            bottom: clamp(86px, 14vh, 150px);
-            z-index: 2;
-            width: min(760px, calc(100vw - (var(--page-pad) * 2)));
-            animation: copy-in 1s 320ms var(--ease) both;
-        }
-
-        .hero-eyebrow,
-        .section-kicker {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            color: var(--blue);
-            font-size: 14px;
-            font-weight: 500;
-            letter-spacing: -0.01em;
-        }
-
-        .hero-eyebrow i {
-            font-size: 8px;
-        }
-
-        .hero-title {
-            max-width: 650px;
-            margin: 14px 0 24px;
-            font-size: clamp(72px, 8vw, 118px);
-            font-weight: 300;
-            letter-spacing: -0.075em;
-            line-height: 0.86;
-        }
-
-        .hero-actions {
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .button {
-            display: inline-flex;
-            min-height: 54px;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            padding: 0 24px;
-            border: 1px solid var(--line-strong);
-            border-radius: var(--radius-pill);
-            font-size: 14px;
-            font-weight: 600;
-            transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
-        }
-
-        .button:hover {
-            transform: translateY(-2px);
-        }
-
-        .button-primary {
-            color: white;
-            background: var(--blue);
-            border-color: var(--blue);
-        }
-
-        .button-primary:hover {
-            background: #0b43c7;
-        }
-
-        .button-secondary {
-            background: rgba(255, 254, 250, 0.78);
-        }
-
-        .hero-topics {
-            position: absolute;
-            right: var(--page-pad);
-            bottom: clamp(88px, 14vh, 150px);
-            z-index: 2;
-            gap: 8px;
-            animation: copy-in 1s 520ms var(--ease) both;
-        }
-
-        .topic-pill {
-            padding: 9px 14px;
-            color: var(--muted);
-            background: rgba(255, 254, 250, 0.76);
-            border: 1px solid var(--line);
-            font-size: 12px;
-            backdrop-filter: blur(12px);
-        }
-
-        .proof-strip {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            border-bottom: 1px solid var(--line);
-        }
-
-        .proof-item {
-            min-height: 158px;
-            padding: 34px var(--page-pad);
-            border-right: 1px solid var(--line);
-        }
-
-        .proof-item:last-child {
-            border-right: 0;
-        }
-
-        .proof-value {
-            display: block;
-            margin-bottom: 8px;
-            font-size: clamp(28px, 3.2vw, 48px);
-            font-weight: 300;
-            letter-spacing: -0.055em;
-        }
-
-        .proof-label {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .section {
-            padding: clamp(96px, 12vw, 180px) 0;
-            border-bottom: 1px solid var(--line);
-        }
-
-        .section-heading {
-            margin: 18px 0 0;
-            font-size: clamp(52px, 7.2vw, 112px);
-            font-weight: 300;
-            letter-spacing: -0.07em;
-            line-height: 0.92;
-        }
-
-        .workflow-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 0.9fr) minmax(420px, 1.1fr);
-            align-items: start;
-            gap: clamp(60px, 10vw, 160px);
-        }
-
-        .workflow-intro {
-            position: sticky;
-            top: 130px;
-        }
-
-        .workflow-intro p {
-            max-width: 540px;
-            margin: 30px 0 0;
-            color: var(--muted);
-            font-size: 18px;
-            line-height: 1.65;
-        }
-
-        .workflow-steps {
-            display: grid;
-            border-top: 1px solid var(--line);
-        }
-
-        .workflow-step {
-            display: grid;
-            grid-template-columns: 64px 1fr;
-            gap: 22px;
-            padding: 34px 0 38px;
-            border-bottom: 1px solid var(--line);
-        }
-
-        .step-number {
-            color: var(--blue);
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .workflow-step h3 {
-            margin: 0 0 10px;
-            font-size: 27px;
-            font-weight: 500;
-            letter-spacing: -0.04em;
-        }
-
-        .workflow-step p {
-            margin: 0;
-            color: var(--muted);
-            line-height: 1.7;
-        }
-
-        .capabilities {
-            color: white;
-            background: var(--dark);
-        }
-
-        .capabilities .section-kicker {
-            color: #63c6e5;
-        }
-
-        .capabilities .section-heading {
-            max-width: 980px;
-        }
-
-        .capability-list {
-            display: grid;
-            margin-top: 70px;
-            border-top: 1px solid rgba(255, 255, 255, 0.16);
-        }
-
-        .capability-row {
-            display: grid;
-            grid-template-columns: 1.2fr 1.5fr 48px;
-            align-items: center;
-            gap: 30px;
-            min-height: 108px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-        }
-
-        .capability-row h3 {
-            margin: 0;
-            font-size: clamp(24px, 3vw, 42px);
-            font-weight: 300;
-            letter-spacing: -0.045em;
-        }
-
-        .capability-row p {
-            margin: 0;
-            color: var(--dark-muted);
-            font-size: 14px;
-            line-height: 1.6;
-        }
-
-        .capability-row i {
-            color: #63c6e5;
-            text-align: right;
-        }
-
-        .quickstart-layout {
-            display: grid;
-            grid-template-columns: minmax(0, 0.85fr) minmax(520px, 1.15fr);
-            align-items: end;
-            gap: clamp(56px, 9vw, 130px);
-        }
-
-        .quickstart-copy p {
-            max-width: 520px;
-            margin: 26px 0 0;
-            color: var(--muted);
-            font-size: 18px;
-            line-height: 1.65;
-        }
-
-        .install-panel {
-            overflow: hidden;
-            color: white;
-            background: #111216;
-            border-radius: var(--radius-panel);
-            box-shadow: 0 34px 90px rgba(11, 11, 13, 0.16);
-        }
-
-        .install-panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            padding: 18px 20px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-        }
-
-        .install-tabs {
-            gap: 6px;
-        }
-
-        .install-tab {
-            padding: 8px 12px;
-            color: var(--dark-muted);
-            background: transparent;
-            border: 0;
-            cursor: pointer;
-            font-size: 12px;
-        }
-
-        .install-tab.active {
-            color: white;
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .copy-button {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
-            color: white;
-            background: transparent;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            cursor: pointer;
-            font-size: 12px;
-        }
-
-        .install-code {
-            min-height: 240px;
-            margin: 0;
-            padding: 34px;
-            overflow-x: auto;
-            color: #e7e9ee;
-            font: 14px/1.85 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-            white-space: pre-wrap;
-        }
-
-        .install-code .prompt {
-            color: #63c6e5;
-        }
-
-        .install-code .success {
-            color: #75d48a;
-        }
-
-        .site-footer {
-            padding: 36px 0 42px;
-        }
-
-        .footer-layout {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 30px;
-        }
-
-        .footer-meta {
-            display: grid;
-            gap: 5px;
-        }
-
-        .footer-meta strong {
-            font-size: 18px;
-            letter-spacing: -0.035em;
-        }
-
-        .footer-meta span {
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        .footer-links {
-            gap: 18px;
-            flex-wrap: wrap;
-        }
-
-        .footer-links a {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .footer-links a:hover {
-            color: var(--ink);
-        }
-
-        @keyframes art-in {
-            from {
-                opacity: 0;
-                transform: translateY(-20px) scale(1.025);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-
-        @keyframes copy-in {
-            from {
-                opacity: 0;
-                transform: translateY(24px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @media (max-width: 1100px) {
-            .header-tags,
-            .hero-topics {
-                display: none;
-            }
-
-            .hero-art {
-                top: 92px;
-                right: -18vw;
-                width: 88vw;
-            }
-
-            .hero-copy {
-                width: min(680px, calc(100vw - (var(--page-pad) * 2)));
-            }
-
-            .workflow-grid,
-            .quickstart-layout {
-                grid-template-columns: 1fr;
-            }
-
-            .workflow-intro {
-                position: static;
-            }
-
-            .quickstart-layout {
-                align-items: start;
-            }
-
-            .install-panel {
-                max-width: 760px;
-            }
-        }
-
-        @media (max-width: 760px) {
-            .site-header {
-                height: 70px;
-                padding-block: 12px;
-            }
-
-            .brand {
-                font-size: 19px;
-            }
-
-            .menu-label,
-            .header-cta span {
-                display: none;
-            }
-
-            .menu-button {
-                padding: 6px;
-                border: 0;
-                background: transparent;
-            }
-
-            .header-cta {
-                width: 40px;
-                min-height: 40px;
-                justify-content: center;
-                padding: 0;
-                border-radius: 50%;
-            }
-
-            .site-menu {
-                top: 62px;
-            }
-
-            .hero {
-                min-height: 780px;
-            }
-
-            .hero-art {
-                top: 84px;
-                right: -32vw;
-                width: 142vw;
-            }
-
-            .hero-copy {
-                bottom: 34px;
-            }
-
-            .hero-title {
-                margin-top: 10px;
-                font-size: clamp(60px, 19vw, 88px);
-                line-height: 0.86;
-            }
-
-            .button {
-                min-height: 50px;
-                padding-inline: 18px;
-            }
-
-            .proof-strip {
-                grid-template-columns: repeat(2, 1fr);
-            }
-
-            .proof-item {
-                min-height: 130px;
-                padding-block: 26px;
-                border-bottom: 1px solid var(--line);
-            }
-
-            .proof-item:nth-child(2) {
-                border-right: 0;
-            }
-
-            .proof-item:nth-child(n + 3) {
-                border-bottom: 0;
-            }
-
-            .section {
-                padding-block: 88px;
-            }
-
-            .section-heading {
-                font-size: clamp(46px, 15vw, 72px);
-            }
-
-            .workflow-step {
-                grid-template-columns: 44px 1fr;
-                gap: 14px;
-            }
-
-            .capability-list {
-                margin-top: 48px;
-            }
-
-            .capability-row {
-                grid-template-columns: 1fr 28px;
-                gap: 18px;
-                padding: 26px 0;
-            }
-
-            .capability-row p {
-                grid-column: 1 / -1;
-                grid-row: 2;
-            }
-
-            .quickstart-layout {
-                gap: 46px;
-            }
-
-            .install-panel-header {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-
-            .install-code {
-                min-height: 280px;
-                padding: 24px 20px;
-                font-size: 12px;
-            }
-
-            .footer-layout {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            html {
-                scroll-behavior: auto;
-            }
-
-            *,
-            *::before,
-            *::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>stata-cli — Stata for AI agents</title>
+  <meta name="description" content="Run Stata locally from Codex, Claude Code, Cursor or a shell. Execute .do files, inspect datasets and stream regression results as JSON with stata-cli.">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://ashuigordon.github.io/stata-cli/">
+  <link rel="icon" href="./assets/bead.png" type="image/png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="stata-cli — Stata for AI agents">
+  <meta property="og:description" content="Run .do files and get structured results from your local Stata session.">
+  <meta property="og:url" content="https://ashuigordon.github.io/stata-cli/">
+  <meta property="og:image" content="https://ashuigordon.github.io/stata-cli/assets/keycap.jpg">
+  <meta property="og:image:alt" content="A glass keycap engraved with a terminal prompt">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="./assets/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./site.css">
+  <script src="./site.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "stata-cli",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS, Windows, Linux",
+    "description": "Run Stata commands locally and retrieve structured results from Python-powered command-line sessions.",
+    "url": "https://ashuigordon.github.io/stata-cli/",
+    "downloadUrl": "https://pypi.org/project/stata-cli/",
+    "softwareVersion": "0.6.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
 </head>
-<body>
-    <header class="site-header" id="site-header">
-        <div class="header-left">
-            <a class="brand" href="#top" aria-label="stata-cli home">stata-cli</a>
-            <button class="menu-button" id="menu-button" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-menu">
-                <span class="menu-icon" aria-hidden="true"><i class="fa-solid fa-bars"></i></span>
-                <span class="menu-label">Explore</span>
-            </button>
-            <div class="header-tags" aria-label="Product categories">
-                <span>Econometrics</span>
-                <span>AI workflow</span>
-            </div>
-        </div>
-        <div class="header-right">
-            <a class="header-cta" href="https://github.com/ashuiGordon/stata-cli#readme" target="_blank" rel="noopener" aria-label="Read the documentation">
-                <span>Read the docs</span>
-                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-            </a>
-        </div>
-    </header>
-
-    <nav class="site-menu" id="site-menu" aria-label="Primary navigation">
-        <a href="#workflow"><span>How it works</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-        <a href="#capabilities"><span>Capabilities</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-        <a href="#quickstart"><span>Quick start</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-        <a href="https://github.com/ashuiGordon/stata-cli" target="_blank" rel="noopener"><span>GitHub repository</span><i class="fa-brands fa-github" aria-hidden="true"></i></a>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast wrap">
+    <a class="wordmark" href="#top" aria-label="stata-cli home">stata-cli<img src="./assets/bead.png" width="96" height="96" alt=""></a>
+    <a href="#quickstart" class="pill">Get started <span class="icon diagonal" aria-hidden="true"></span></a>
+    <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Open navigation">
+      <span aria-hidden="true" class="icon"></span>
+    </button>
+    <nav id="navigation" aria-label="Main">
+      <a href="#top" aria-current="location">Overview</a>
+      <a href="#workflow">Workflow</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="https://github.com/ashuiGordon/stata-cli#readme">Docs</a>
     </nav>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-heading">
+      <div class="hero-art">
+        <img fetchpriority="high" width="1254" height="1254" src="./assets/keycap.webp" alt="A clear glass keycap with a terminal prompt, casting a rainbow on black">
+      </div>
+      <div class="intro">
+        <a class="eyebrow version" href="https://github.com/ashuiGordon/stata-cli/releases/tag/v0.6.0">v0.6.0 <span>/</span> Open source</a>
+        <h1 id="hero-heading"><span class="line"><span>Stata for</span></span> <span class="line"><span>AI agents.</span></span></h1>
+        <p>Run .do files and get structured results<br class="wide"> from your local Stata session.</p>
+        <button type="button" class="install-command" data-copy="install-command" aria-label="Copy pip install stata-cli">
+          <span class="icon prompt" aria-hidden="true"></span><code id="install-command">pip install stata-cli</code>
+          <span class="icon copy" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
 
-    <main id="top">
-        <section class="hero" aria-labelledby="hero-title">
-            <div class="hero-art" aria-hidden="true">
-                <img src="assets/hero-evidence.png" alt="" width="1444" height="1089">
-            </div>
-            <div class="hero-copy">
-                <div class="hero-eyebrow">
-                    <i class="fa-solid fa-circle" aria-hidden="true"></i>
-                    <span>From .do file to structured result</span>
-                </div>
-                <h1 class="hero-title" id="hero-title">One CLI.<br>Full Stata.</h1>
-                <div class="hero-actions">
-                    <a class="button button-primary" href="#quickstart">
-                        <span>Start in 30 seconds</span>
-                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </a>
-                    <a class="button button-secondary" href="https://github.com/ashuiGordon/stata-cli" target="_blank" rel="noopener">
-                        <span>Open GitHub</span>
-                        <i class="fa-brands fa-github" aria-hidden="true"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="hero-topics" aria-label="Supported workflows">
-                <span class="topic-pill">Panel data</span>
-                <span class="topic-pill">Causal inference</span>
-                <span class="topic-pill">Graphs</span>
-            </div>
-        </section>
-
-        <section class="proof-strip" aria-label="Product proof points">
-            <div class="proof-item">
-                <strong class="proof-value">85 ms</strong>
-                <span class="proof-label">Warm daemon execution</span>
-            </div>
-            <div class="proof-item">
-                <strong class="proof-value">JSON</strong>
-                <span class="proof-label">Agent-readable results</span>
-            </div>
-            <div class="proof-item">
-                <strong class="proof-value">57</strong>
-                <span class="proof-label">Built-in Stata topics</span>
-            </div>
-            <div class="proof-item">
-                <strong class="proof-value">17–19</strong>
-                <span class="proof-label">Stata versions supported</span>
-            </div>
-        </section>
-
-        <section class="section" id="workflow">
-            <div class="shell workflow-grid">
-                <div class="workflow-intro">
-                    <div class="section-kicker">
-                        <i class="fa-solid fa-terminal" aria-hidden="true"></i>
-                        <span>Agent-native by design</span>
-                    </div>
-                    <h2 class="section-heading">Prompt in.<br>Evidence out.</h2>
-                    <p>Give any shell-capable agent a real Stata runtime. Keep your datasets, estimation commands, stored results, matrices, and graphs in one persistent session.</p>
-                </div>
-                <div class="workflow-steps">
-                    <article class="workflow-step">
-                        <span class="step-number">01</span>
-                        <div>
-                            <h3>Connect to the Stata you already own</h3>
-                            <p>stata-cli detects Stata and PyStata on macOS, Windows, and Linux. No remote data upload and no replacement statistics engine.</p>
-                        </div>
-                    </article>
-                    <article class="workflow-step">
-                        <span class="step-number">02</span>
-                        <div>
-                            <h3>Run code without losing context</h3>
-                            <p>A persistent daemon keeps datasets, macros, estimates, and frames alive across calls, with named sessions for parallel projects.</p>
-                        </div>
-                    </article>
-                    <article class="workflow-step">
-                        <span class="step-number">03</span>
-                        <div>
-                            <h3>Return structured empirical results</h3>
-                            <p>Agents can inspect variables, r()/e()/s(), matrices, labels, filtered rows, help files, and exported graphs instead of scraping terminal noise.</p>
-                        </div>
-                    </article>
-                </div>
-            </div>
-        </section>
-
-        <section class="section capabilities" id="capabilities">
-            <div class="shell">
-                <div class="section-kicker">
-                    <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-                    <span>One binary, full workflow</span>
-                </div>
-                <h2 class="section-heading">Everything an agent needs to work empirically.</h2>
-                <div class="capability-list">
-                    <article class="capability-row">
-                        <h3>Execute</h3>
-                        <p>Inline Stata, multi-line analysis, stdin, and complete .do files with reliable exit codes.</p>
-                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </article>
-                    <article class="capability-row">
-                        <h3>Inspect</h3>
-                        <p>Datasets, variable metadata, frames, labels, macros, matrices, and stored estimation results.</p>
-                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </article>
-                    <article class="capability-row">
-                        <h3>Interpret</h3>
-                        <p>Built-in references for regression, panel data, DiD, IV, RDD, matching, graphics, and community packages.</p>
-                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </article>
-                    <article class="capability-row">
-                        <h3>Deliver</h3>
-                        <p>Compact JSON responses, token-aware output, logs, and automatic PNG, SVG, or PDF graph export.</p>
-                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </article>
-                </div>
-            </div>
-        </section>
-
-        <section class="section" id="quickstart">
-            <div class="shell quickstart-layout">
-                <div class="quickstart-copy">
-                    <div class="section-kicker">
-                        <i class="fa-solid fa-circle-play" aria-hidden="true"></i>
-                        <span>Quick start</span>
-                    </div>
-                    <h2 class="section-heading">Install.<br>Detect.<br>Run.</h2>
-                    <p>Stata 17 or newer and Python 3.9+ are all you need. Start the daemon once, then let your agent move at interactive speed.</p>
-                </div>
-                <div class="install-panel" aria-label="Installation commands">
-                    <div class="install-panel-header">
-                        <div class="install-tabs" role="tablist" aria-label="Package manager">
-                            <button class="install-tab active" type="button" role="tab" aria-selected="true" data-command="pip">pip</button>
-                            <button class="install-tab" type="button" role="tab" aria-selected="false" data-command="npx">npx</button>
-                            <button class="install-tab" type="button" role="tab" aria-selected="false" data-command="source">source</button>
-                        </div>
-                        <button class="copy-button" id="copy-button" type="button">
-                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
-                            <span>Copy</span>
-                        </button>
-                    </div>
-                    <pre class="install-code" id="install-code"><span class="prompt">$</span> pip install stata-cli
-<span class="prompt">$</span> stata-cli detect
-<span class="success">Stata detected</span>
-
-<span class="prompt">$</span> stata-cli daemon start
-<span class="prompt">$</span> stata-cli --json run "sysuse auto, clear
-regress price mpg weight"</pre>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <footer class="site-footer">
-        <div class="shell footer-layout">
-            <div class="footer-meta">
-                <strong>stata-cli</strong>
-                <span>Open-source software. Stata is a registered trademark of StataCorp LLC.</span>
-            </div>
-            <div class="footer-links">
-                <a href="https://github.com/ashuiGordon/stata-cli" target="_blank" rel="noopener">GitHub</a>
-                <a href="https://pypi.org/project/stata-cli/" target="_blank" rel="noopener">PyPI</a>
-                <a href="https://www.npmjs.com/package/stata-cli" target="_blank" rel="noopener">npm</a>
-                <a href="https://github.com/ashuiGordon/stata-cli/releases" target="_blank" rel="noopener">Releases</a>
-            </div>
+    <section class="section wrap" id="workflow" aria-labelledby="workflow-heading">
+      <div class="section-top">
+        <div>
+          <p class="eyebrow">01 / Workflow</p>
+          <h2 id="workflow-heading" data-reveal>From code to<br> coefficients.</h2>
         </div>
-    </footer>
+        <button class="stream-command" type="button" data-copy="stream-command" aria-label="Copy the command to start a private stream">
+          <code id="stream-command">stata-cli --no-daemon stream</code>
+          <span class="icon copy" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="workflow-grid" id="capabilities">
+        <figure class="research-photo" data-reveal>
+          <img loading="lazy" src="./assets/graph.webp" width="1122" height="1402" alt="A glass sphere magnifies the downward slope of a regression line on a scatter plot">
+        </figure>
+        <div class="walkthrough" data-reveal>
+          <h3>One session.<br>Many replies.</h3>
+          <p>Send one JSON request per line. Stata replies in order and keeps the data and estimates in memory.</p>
+          <div class="steps">
+            <details name="workflow" open>
+              <summary>Fit the model<span class="icon plus" aria-hidden="true"></span></summary>
+              <div>
+                <code class="request">{"cmd":"run","code":"sysuse auto, clear\nregress price mpg weight"}</code>
+                <p>Stata fits a price model to 74 cars in the built-in auto dataset.</p>
+              </div>
+            </details>
+            <details name="workflow">
+              <summary>Read the estimates<span class="icon plus" aria-hidden="true"></span></summary>
+              <div>
+                <code class="request">{"cmd":"return","type":"e"}</code>
+                <p>The stored results include N = 74 and R² = 0.2934.</p>
+              </div>
+            </details>
+            <details name="workflow">
+              <summary>Get the coefficients<span class="icon plus" aria-hidden="true"></span></summary>
+              <div>
+                <code class="request">{"cmd":"matrix","name":"e(b)"}</code>
+                <p>The coefficient on mpg is −49.5122. The coefficient on weight is 1.7466.</p>
+              </div>
+            </details>
+          </div>
+          <button type="button" class="text-action" data-copy="workflow">Copy shell example <span class="icon copy" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </section>
 
-    <script>
-        const header = document.getElementById("site-header");
-        const menuButton = document.getElementById("menu-button");
-        const siteMenu = document.getElementById("site-menu");
-        const copyButton = document.getElementById("copy-button");
-        const installCode = document.getElementById("install-code");
-        const installTabs = document.querySelectorAll(".install-tab");
+    <section class="section wrap" id="benchmarks" aria-labelledby="benchmark-heading">
+      <p class="eyebrow">02 / Benchmarks</p>
+      <div class="performance">
+        <div>
+          <h2 id="benchmark-heading" data-reveal>20 requests<br>in 149 ms.</h2>
+          <p>Keep one client open with <code>stream</code> to skip repeated Python startup. On this machine, short commands took about a sixth of the time.</p>
+          <a class="text-action" href="https://github.com/ashuiGordon/stata-cli/blob/v0.6.0/benchmarks/stream.py">Benchmark script <span class="icon diagonal" aria-hidden="true"></span></a>
+        </div>
+        <figure class="comparison" data-reveal>
+          <figcaption class="eyebrow">Total time for 20 short commands</figcaption>
+          <div class="measure">
+            <div>Separate clients <strong>943 ms</strong></div>
+            <meter aria-label="Separate clients, milliseconds" min="0" max="943.16" value="943.16">943 ms</meter>
+          </div>
+          <div class="measure">
+            <div>One stream <strong>149 ms</strong></div>
+            <meter aria-label="One stream, milliseconds" min="0" max="943.16" value="148.83">149 ms</meter>
+          </div>
+          <p>Median of five runs of <code>display 1+1</code> with a warm daemon. Both used v0.6.0, StataNow/MP 19.5 and an Apple M3 Pro. Timings include client startup.</p>
+        </figure>
+      </div>
+    </section>
 
-        const commands = {
-            pip: `<span class="prompt">$</span> pip install stata-cli\n<span class="prompt">$</span> stata-cli detect\n<span class="success">Stata detected</span>\n\n<span class="prompt">$</span> stata-cli daemon start\n<span class="prompt">$</span> stata-cli --json run "sysuse auto, clear\nregress price mpg weight"`,
-            npx: `<span class="prompt">$</span> npx stata-cli detect\n<span class="success">Stata detected</span>\n\n<span class="prompt">$</span> npx stata-cli daemon start\n<span class="prompt">$</span> npx stata-cli --json run "sysuse auto, clear\nregress price mpg weight"`,
-            source: `<span class="prompt">$</span> git clone https://github.com/ashuiGordon/stata-cli.git\n<span class="prompt">$</span> cd stata-cli\n<span class="prompt">$</span> pip install -e ".[data]"\n\n<span class="prompt">$</span> stata-cli detect\n<span class="prompt">$</span> stata-cli daemon start`
-        };
+    <section class="section wrap faq" id="faq" aria-labelledby="faq-heading">
+      <p class="eyebrow">03 / FAQ</p>
+      <h2 id="faq-heading" data-reveal>Questions.</h2>
+      <details>
+        <summary>Do I need Stata?<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>Yes. Install a licensed copy of Stata 17 or newer and Python 3.9 or newer on macOS, Windows or Linux. The CLI uses the PyStata library bundled with Stata.</p>
+      </details>
+      <details>
+        <summary>What can I do besides run regressions?<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>Run a do-file with <code>stata-cli do analysis.do</code>, inspect variables and value labels, preview data or export a graph. See the <a href="https://github.com/ashuiGordon/stata-cli#commands">command list</a> for examples.</p>
+      </details>
+      <details>
+        <summary>Which agents can use it?<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>Codex, Claude Code, Cursor and other agents with shell access can run the CLI. Give your agent the <a href="https://github.com/ashuiGordon/stata-cli/blob/main/SKILL.md">Stata skill</a> for command examples and common pitfalls.</p>
+      </details>
+      <details>
+        <summary>Where does my data go?<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>The CLI runs your commands in local Stata. Your agent can read the output and may send it to its model provider. Check the agent’s privacy settings before sharing sensitive results.</p>
+      </details>
+      <details>
+        <summary>When should I use a daemon?<span class="icon plus" aria-hidden="true"></span></summary>
+        <p>Run <code>stata-cli daemon start</code> to keep data and estimates across separate CLI calls. For an isolated workflow, use <code>stata-cli --no-daemon stream</code>. Its private session ends when you close the input.</p>
+      </details>
+    </section>
 
-        function setMenu(open) {
-            menuButton.setAttribute("aria-expanded", String(open));
-            menuButton.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-            siteMenu.classList.toggle("open", open);
-        }
-
-        menuButton.addEventListener("click", () => {
-            setMenu(menuButton.getAttribute("aria-expanded") !== "true");
-        });
-
-        siteMenu.addEventListener("click", event => {
-            if (event.target.closest("a")) setMenu(false);
-        });
-
-        document.addEventListener("click", event => {
-            if (!siteMenu.contains(event.target) && !menuButton.contains(event.target)) setMenu(false);
-        });
-
-        document.addEventListener("keydown", event => {
-            if (event.key === "Escape") setMenu(false);
-        });
-
-        window.addEventListener("scroll", () => {
-            header.classList.toggle("scrolled", window.scrollY > 12);
-        }, { passive: true });
-
-        installTabs.forEach(tab => {
-            tab.addEventListener("click", () => {
-                installTabs.forEach(item => {
-                    const active = item === tab;
-                    item.classList.toggle("active", active);
-                    item.setAttribute("aria-selected", String(active));
-                });
-                installCode.innerHTML = commands[tab.dataset.command];
-            });
-        });
-
-        copyButton.addEventListener("click", async () => {
-            await navigator.clipboard.writeText(installCode.textContent.trim());
-            copyButton.innerHTML = `<i class="fa-solid fa-check" aria-hidden="true"></i><span>Copied</span>`;
-            setTimeout(() => {
-                copyButton.innerHTML = `<i class="fa-regular fa-copy" aria-hidden="true"></i><span>Copy</span>`;
-            }, 1600);
-        });
-    </script>
+    <section class="start wrap" id="quickstart" aria-labelledby="start-heading">
+      <p class="eyebrow">04 / Quick start</p>
+      <h2 id="start-heading" data-reveal>Get started.</h2>
+      <div class="start-grid">
+        <p>Install the CLI, locate Stata and run your first command. You’ll need Stata 17+ and Python 3.9+.</p>
+        <div class="installer">
+          <div class="methods">
+            <div role="group" aria-label="Installation method">
+              <button type="button" aria-pressed="true" data-method="pip">pip</button>
+              <button type="button" aria-pressed="false" data-method="npx">npx</button>
+              <button type="button" aria-pressed="false" data-method="source">Source</button>
+            </div>
+            <button class="text-action" type="button" data-copy="commands" aria-label="Copy installation commands">Copy <span class="icon copy" aria-hidden="true"></span></button>
+          </div>
+          <pre><code id="commands">python -m pip install -U 'stata-cli[data]'
+stata-cli detect
+stata-cli run "display 1+1"</code></pre>
+          <p id="method-note">The data extra includes pandas and NumPy for dataset previews.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div class="foot-links">
+      <a href="https://github.com/ashuiGordon/stata-cli">GitHub</a>
+      <a href="https://pypi.org/project/stata-cli/">PyPI</a>
+      <a href="https://www.npmjs.com/package/stata-cli">npm</a>
+      <a href="https://github.com/ashuiGordon/stata-cli/releases">Releases</a>
+      <a href="https://github.com/ashuiGordon/stata-cli/blob/main/docs/README.zh.md" lang="zh">中文文档</a>
+      <a href="#top" class="to-top">Back to top <span class="icon up" aria-hidden="true"></span></a>
+    </div>
+    <div class="wordmark" aria-hidden="true" data-reveal>stata-cli<img src="./assets/bead.png" width="96" height="96" alt=""></div>
+    <small>MIT license. Stata is a registered trademark of StataCorp LLC.</small>
+  </footer>
+  <div role="status" id="notice" aria-live="polite"></div>
+  <div class="pointer" aria-hidden="true"><span class="icon"></span></div>
 </body>
 </html>

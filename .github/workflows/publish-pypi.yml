@@ -1,0 +1,47 @@
+name: Publish verified Python release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v0.7.0)
+        required: true
+        type: string
+      manifest_sha256:
+        description: SHA256 of the verified release checksum file
+        required: true
+        type: string
+permissions: {}
+concurrency: pypi-publish
+jobs:
+  publish:
+    if: github.repository == 'ashuiGordon/stata-cli' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Fetch published wheel and source archive and verify checksums
+        shell: bash
+        env:
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${TAG#v}"
+          wheel="stata_cli-$version-py3-none-any.whl"
+          source="stata_cli-$version.tar.gz"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --pattern "$wheel" --pattern "$source"
+          [[ "$MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum -c -
+          for file in "$wheel" "$source"; do
+            digest="$(awk -v f="$file" '$2==f{print $1}' SHA256SUMS)"
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$digest" "$file" | sha256sum -c -
+          done
+          mkdir dist
+          mv "$wheel" "$source" dist/
+      - name: Upload via PyPI trusted publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
